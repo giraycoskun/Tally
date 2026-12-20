@@ -72,12 +72,17 @@ export async function deleteHabit(id: string) {
 }
 
 export async function toggleHabitDate(habit: HabitWithEntries, date: Date, daySwitchHour: number) {
-  const result = toggleCompletion(habit, date, daySwitchHour);
-  if (result.shouldCreate) {
-    await db.entries.add(result.entry);
-  } else {
-    await db.entries.put(result.entry);
-  }
+  await db.transaction("rw", db.habits, db.entries, async () => {
+    const currentHabit = await db.habits.get(habit.id);
+    if (!currentHabit) return;
+    const entries = await db.entries.where("habitId").equals(habit.id).toArray();
+    const result = toggleCompletion({ ...currentHabit, entries }, date, daySwitchHour);
+    if (result.shouldCreate) {
+      await db.entries.add(result.entry);
+    } else {
+      await db.entries.put(result.entry);
+    }
+  });
 }
 
 export async function reorderHabits(ids: string[]) {

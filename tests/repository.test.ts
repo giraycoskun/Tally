@@ -55,4 +55,64 @@ describe("IndexedDB repository", () => {
     expect(await getHabitsWithEntries()).toHaveLength(0);
     expect(await db.entries.count()).toBe(0);
   });
+
+  it("serializes overlapping toggles on an empty day into one entry", async () => {
+    await createHabit({
+      name: "Hydrate",
+      icon: "drop.fill",
+      colorHex: "#4FC3F7",
+      frequency: "Daily",
+      targetPerWeek: 7,
+      dailyTarget: 2,
+      reminderEnabled: false,
+      reminderType: "Single",
+      reminderTimes: [],
+      periodicStartTime: "08:00",
+      periodicEndTime: "22:00",
+      periodicIntervalHours: 2
+    });
+    const [snapshot] = await getHabitsWithEntries();
+    const date = new Date(2026, 1, 5, 12);
+
+    await Promise.all([
+      toggleHabitDate(snapshot, date, 0),
+      toggleHabitDate(snapshot, date, 0)
+    ]);
+
+    const [habit] = await getHabitsWithEntries();
+    expect(habit.entries).toHaveLength(1);
+    expect(completionCountOn(habit, new Date(2026, 1, 5), 0)).toBe(2);
+    expect(isCompletedOn(habit, new Date(2026, 1, 5), 0)).toBe(true);
+  });
+
+  it("serializes overlapping increments on a partially completed day", async () => {
+    await createHabit({
+      name: "Hydrate",
+      icon: "drop.fill",
+      colorHex: "#4FC3F7",
+      frequency: "Daily",
+      targetPerWeek: 7,
+      dailyTarget: 3,
+      reminderEnabled: false,
+      reminderType: "Single",
+      reminderTimes: [],
+      periodicStartTime: "08:00",
+      periodicEndTime: "22:00",
+      periodicIntervalHours: 2
+    });
+    const date = new Date(2026, 1, 5, 12);
+    const [initial] = await getHabitsWithEntries();
+    await toggleHabitDate(initial, date, 0);
+    const [snapshot] = await getHabitsWithEntries();
+
+    await Promise.all([
+      toggleHabitDate(snapshot, date, 0),
+      toggleHabitDate(snapshot, date, 0)
+    ]);
+
+    const [habit] = await getHabitsWithEntries();
+    expect(habit.entries).toHaveLength(1);
+    expect(completionCountOn(habit, new Date(2026, 1, 5), 0)).toBe(3);
+    expect(isCompletedOn(habit, new Date(2026, 1, 5), 0)).toBe(true);
+  });
 });
