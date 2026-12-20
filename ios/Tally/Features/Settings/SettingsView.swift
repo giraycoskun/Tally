@@ -55,12 +55,17 @@ struct SettingsView: View {
                     habits.forEach { modelContext.delete($0) }
                     try? modelContext.save()
                     NotificationService.shared.cancelAllReminders()
+                    ExportService.shared.removeAllExportFiles()
                 }
             } message: {
                 Text("This will permanently delete all habits and their history. This action cannot be undone.")
             }
-            .sheet(item: $exportItem) { item in
-                ShareSheet(activityItems: [item.url])
+            .sheet(item: $exportItem, onDismiss: {
+                ExportService.shared.removeAllExportFiles()
+            }) { item in
+                ShareSheet(activityItems: [item.url]) {
+                    ExportService.shared.removeExportFile(at: item.url)
+                }
             }
             .alert("Export Failed", isPresented: $showingExportError) {
                 Button("OK", role: .cancel) {}
@@ -256,9 +261,14 @@ struct ExportItem: Identifiable {
 
 struct ShareSheet: UIViewControllerRepresentable {
     let activityItems: [Any]
+    var onComplete: (() -> Void)? = nil
     
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in
+            onComplete?()
+        }
+        return controller
     }
     
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}

@@ -205,6 +205,34 @@ struct ExportServiceTests {
         #expect(!legacy.habits[0].hasExplicitSortOrder)
     }
 
+    @Test func removesOnlyTallyExportFiles() throws {
+        let fileManager = FileManager.default
+        let tempDirectory = fileManager.temporaryDirectory
+        let exportURL = try exportService.generateExportURL(habits: [])
+        let fakeExportURL = tempDirectory.appendingPathComponent("tally-export-1900-01-01.json")
+        let otherURL = tempDirectory.appendingPathComponent("not-a-tally-export.json")
+        try Data("{}".utf8).write(to: fakeExportURL)
+        try Data("{}".utf8).write(to: otherURL)
+        defer {
+            try? fileManager.removeItem(at: exportURL)
+            try? fileManager.removeItem(at: fakeExportURL)
+            try? fileManager.removeItem(at: otherURL)
+        }
+
+        #expect(fileManager.fileExists(atPath: exportURL.path))
+        exportService.removeExportFile(at: exportURL)
+        #expect(!fileManager.fileExists(atPath: exportURL.path))
+
+        try Data("{}".utf8).write(to: exportURL)
+        exportService.removeAllExportFiles()
+        #expect(!fileManager.fileExists(atPath: exportURL.path))
+        #expect(!fileManager.fileExists(atPath: fakeExportURL.path))
+        #expect(fileManager.fileExists(atPath: otherURL.path))
+
+        exportService.removeExportFile(at: otherURL)
+        #expect(fileManager.fileExists(atPath: otherURL.path))
+    }
+
     @Test @MainActor func importAppliesZeroSortOrderToExistingHabits() throws {
         let container = try ModelContainer(
             for: Habit.self,

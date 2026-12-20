@@ -152,6 +152,8 @@ struct ExportData: Codable, Equatable {
 
 class ExportService {
     static let shared = ExportService()
+
+    private static let exportFilePrefix = "tally-export-"
     
     private init() {}
     
@@ -414,11 +416,32 @@ class ExportService {
         dateFormatter.dateFormat = "yyyy-MM-dd"
         let dateString = dateFormatter.string(from: Date())
         
-        let fileName = "tally-export-\(dateString).json"
+        let fileName = "\(Self.exportFilePrefix)\(dateString).json"
         let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
         
         try data.write(to: tempURL)
         
         return tempURL
+    }
+
+    func removeExportFile(at url: URL) {
+        let fileManager = FileManager.default
+        let tempDirectory = fileManager.temporaryDirectory.standardizedFileURL
+        let target = url.standardizedFileURL
+        guard target.deletingLastPathComponent() == tempDirectory,
+              target.lastPathComponent.hasPrefix(Self.exportFilePrefix),
+              target.pathExtension == "json" else { return }
+        try? fileManager.removeItem(at: target)
+    }
+
+    func removeAllExportFiles() {
+        let fileManager = FileManager.default
+        guard let urls = try? fileManager.contentsOfDirectory(
+            at: fileManager.temporaryDirectory,
+            includingPropertiesForKeys: nil
+        ) else { return }
+        for url in urls where url.lastPathComponent.hasPrefix(Self.exportFilePrefix) && url.pathExtension == "json" {
+            try? fileManager.removeItem(at: url)
+        }
     }
 }
