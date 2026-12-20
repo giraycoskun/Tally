@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import SwiftData
 
 struct ExportValidationError: LocalizedError {
     let message: String
@@ -58,6 +59,7 @@ struct ExportableHabit: Codable, Equatable {
     let periodicEndTime: Date?
     let periodicIntervalHours: Int
     let entries: [ExportableHabitEntry]
+    let hasExplicitSortOrder: Bool
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -96,7 +98,8 @@ struct ExportableHabit: Codable, Equatable {
         periodicStartTime: Date?,
         periodicEndTime: Date?,
         periodicIntervalHours: Int,
-        entries: [ExportableHabitEntry]
+        entries: [ExportableHabitEntry],
+        hasExplicitSortOrder: Bool = true
     ) {
         self.id = id
         self.name = name
@@ -115,6 +118,7 @@ struct ExportableHabit: Codable, Equatable {
         self.periodicEndTime = periodicEndTime
         self.periodicIntervalHours = periodicIntervalHours
         self.entries = entries
+        self.hasExplicitSortOrder = hasExplicitSortOrder
     }
     
     init(from decoder: Decoder) throws {
@@ -136,6 +140,7 @@ struct ExportableHabit: Codable, Equatable {
         periodicEndTime = try container.decodeIfPresent(Date.self, forKey: .periodicEndTime)
         periodicIntervalHours = try container.decode(Int.self, forKey: .periodicIntervalHours)
         entries = try container.decode([ExportableHabitEntry].self, forKey: .entries)
+        hasExplicitSortOrder = container.contains(.sortOrder)
     }
 }
 
@@ -298,6 +303,96 @@ class ExportService {
     private func validDate(_ date: Date) -> Bool {
         let timestamp = date.timeIntervalSince1970
         return timestamp.isFinite && abs(timestamp) <= 253_402_300_800
+    }
+
+    @MainActor
+    func applyImport(_ exportData: ExportData, to existingHabits: [Habit], context: ModelContext) {
+        var habitsById: [UUID: Habit] = [:]
+        existingHabits.forEach { habit in
+            habitsById[habit.id] = habit
+        }
+
+        let currentMaxSortOrder = existingHabits.map(\.sortOrder).max() ?? -1
+        var nextSortOrder = currentMaxSortOrder + 1
+
+        for exportHabit in exportData.habits {
+            let habitId = UUID(uuidString: exportHabit.id)
+            let frequency = HabitFrequency(rawValue: exportHabit.frequency) ?? .daily
+            let reminderType = ReminderType(rawValue: exportHabit.reminderType) ?? .single
+            let importedSortOrder = exportHabit.hasExplicitSortOrder ? exportHabit.sortOrder : nextSortOrder
+
+            let habit: Habit
+            if let habitId, let existing = habitsById[habitId] {
+                habit = existing
+            } else {
+                habit = Habit(
+                    name: exportHabit.name,
+                    icon: exportHabit.icon,
+                    colorHex: exportHabit.colorHex,
+                    reminderTime: exportHabit.reminderTime,
+                    reminderTimes: exportHabit.reminderTimes,
+                    reminderEnabled: exportHabit.reminderEnabled,
+                    frequency: frequency,
+                    targetPerWeek: exportHabit.targetPerWeek,
+                    dailyTarget: exportHabit.dailyTarget,
+                    sortOrder: importedSortOrder,
+                    reminderType: reminderType,
+                    periodicStartTime: exportHabit.periodicStartTime,
+                    periodicEndTime: exportHabit.periodicEndTime,
+                    periodicIntervalHours: exportHabit.periodicIntervalHours
+                )
+
+                habit.id = habitId ?? UUID()
+                habit.createdAt = exportHabit.createdAt
+                context.insert(habit)
+                habitsById[habit.id] = habit
+                nextSortOrder += 1
+            }
+
+            habit.name = exportHabit.name
+            habit.icon = exportHabit.icon
+            habit.colorHex = exportHabit.colorHex
+            habit.reminderTime = exportHabit.reminderTime
+            habit.reminderTimes = exportHabit.reminderTimes
+            habit.reminderEnabled = exportHabit.reminderEnabled
+            habit.frequency = frequency
+            habit.targetPerWeek = exportHabit.targetPerWeek
+            habit.dailyTarget = exportHabit.dailyTarget
+            habit.reminderType = reminderType
+            habit.periodicStartTime = exportHabit.periodicStartTime
+            habit.periodicEndTime = exportHabit.periodicEndTime
+            habit.periodicIntervalHours = exportHabit.periodicIntervalHours
+            habit.createdAt = exportHabit.createdAt
+            if exportHabit.hasExplicitSortOrder {
+                habit.sortOrder = exportHabit.sortOrder
+            }
+
+            var entriesById: [UUID: HabitEntry] = [:]
+            habit.entries.forEach { entry in
+                entriesById[entry.id] = entry
+            }
+
+            for entry in exportHabit.entries {
+                let entryId = UUID(uuidString: entry.id)
+                if let entryId, let existingEntry = entriesById[entryId] {
+                    existingEntry.date = entry.date
+                    existingEntry.completed = entry.completed
+                    existingEntry.count = entry.count
+                } else {
+                    let habitEntry = HabitEntry(
+                        date: entry.date,
+                        completed: entry.completed,
+                        count: entry.count
+                    )
+                    habitEntry.id = entryId ?? UUID()
+                    habitEntry.habit = habit
+                    habit.entries.append(habitEntry)
+                    context.insert(habitEntry)
+                }
+            }
+        }
+
+        try? context.save()
     }
     
     func exportToJSON(habits: [Habit]) throws -> Data {

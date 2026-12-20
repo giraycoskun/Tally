@@ -73,7 +73,7 @@ struct SettingsView: View {
                 }
                 Button("Import", role: .destructive) {
                     if let pendingImport {
-                        importData(pendingImport)
+                        ExportService.shared.applyImport(pendingImport, to: habits, context: modelContext)
                         self.pendingImport = nil
                     }
                 }
@@ -197,94 +197,6 @@ struct SettingsView: View {
                 Label("Import from JSON", systemImage: "square.and.arrow.down")
             }
         }
-    }
-    
-    private func importData(_ exportData: ExportData) {
-        var habitsById: [UUID: Habit] = [:]
-        habits.forEach { habit in
-            habitsById[habit.id] = habit
-        }
-        
-        let currentMaxSortOrder = habits.map(\.sortOrder).max() ?? -1
-        var nextSortOrder = currentMaxSortOrder + 1
-        
-        for exportHabit in exportData.habits {
-            let habitId = UUID(uuidString: exportHabit.id)
-            let frequency = HabitFrequency(rawValue: exportHabit.frequency) ?? .daily
-            let reminderType = ReminderType(rawValue: exportHabit.reminderType) ?? .single
-            
-            let habit: Habit
-            if let habitId, let existing = habitsById[habitId] {
-                habit = existing
-            } else {
-                habit = Habit(
-                    name: exportHabit.name,
-                    icon: exportHabit.icon,
-                    colorHex: exportHabit.colorHex,
-                    reminderTime: exportHabit.reminderTime,
-                    reminderTimes: exportHabit.reminderTimes,
-                    reminderEnabled: exportHabit.reminderEnabled,
-                    frequency: frequency,
-                    targetPerWeek: exportHabit.targetPerWeek,
-                    dailyTarget: exportHabit.dailyTarget,
-                    sortOrder: exportHabit.sortOrder > 0 ? exportHabit.sortOrder : nextSortOrder,
-                    reminderType: reminderType,
-                    periodicStartTime: exportHabit.periodicStartTime,
-                    periodicEndTime: exportHabit.periodicEndTime,
-                    periodicIntervalHours: exportHabit.periodicIntervalHours
-                )
-                
-                habit.id = habitId ?? UUID()
-                habit.createdAt = exportHabit.createdAt
-                modelContext.insert(habit)
-                habitsById[habit.id] = habit
-                nextSortOrder += 1
-            }
-            
-            habit.name = exportHabit.name
-            habit.icon = exportHabit.icon
-            habit.colorHex = exportHabit.colorHex
-            habit.reminderTime = exportHabit.reminderTime
-            habit.reminderTimes = exportHabit.reminderTimes
-            habit.reminderEnabled = exportHabit.reminderEnabled
-            habit.frequency = frequency
-            habit.targetPerWeek = exportHabit.targetPerWeek
-            habit.dailyTarget = exportHabit.dailyTarget
-            habit.reminderType = reminderType
-            habit.periodicStartTime = exportHabit.periodicStartTime
-            habit.periodicEndTime = exportHabit.periodicEndTime
-            habit.periodicIntervalHours = exportHabit.periodicIntervalHours
-            habit.createdAt = exportHabit.createdAt
-            if exportHabit.sortOrder > 0 {
-                habit.sortOrder = exportHabit.sortOrder
-            }
-            
-            var entriesById: [UUID: HabitEntry] = [:]
-            habit.entries.forEach { entry in
-                entriesById[entry.id] = entry
-            }
-            
-            for entry in exportHabit.entries {
-                let entryId = UUID(uuidString: entry.id)
-                if let entryId, let existingEntry = entriesById[entryId] {
-                    existingEntry.date = entry.date
-                    existingEntry.completed = entry.completed
-                    existingEntry.count = entry.count
-                } else {
-                    let habitEntry = HabitEntry(
-                        date: entry.date,
-                        completed: entry.completed,
-                        count: entry.count
-                    )
-                    habitEntry.id = entryId ?? UUID()
-                    habitEntry.habit = habit
-                    habit.entries.append(habitEntry)
-                    modelContext.insert(habitEntry)
-                }
-            }
-        }
-        
-        try? modelContext.save()
     }
     
     private var aboutSection: some View {

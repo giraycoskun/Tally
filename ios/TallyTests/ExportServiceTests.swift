@@ -5,6 +5,7 @@
 
 import Testing
 import Foundation
+import SwiftData
 @testable import Tally
 
 @Suite
@@ -18,6 +19,7 @@ struct ExportServiceTests {
         id: String = UUID().uuidString,
         name: String = "Test Habit",
         createdAt: Date = Date(),
+        sortOrder: Int = 0,
         entries: [ExportableHabitEntry] = []
     ) -> ExportableHabit {
         ExportableHabit(
@@ -29,7 +31,7 @@ struct ExportServiceTests {
             frequency: "Daily",
             targetPerWeek: 7,
             dailyTarget: 1,
-            sortOrder: 0,
+            sortOrder: sortOrder,
             reminderEnabled: false,
             reminderType: "Single",
             reminderTime: nil,
@@ -191,6 +193,43 @@ struct ExportServiceTests {
         #expect(throws: ExportValidationError.self) {
             try exportService.decodeFromJSON(data: makeWebExportJSON(frequency: "Monthly"))
         }
+    }
+
+    @Test func distinguishesExplicitZeroSortOrderFromMissingField() throws {
+        let explicit = try exportService.decodeFromJSON(data: makeWebExportJSON())
+        #expect(explicit.habits[0].hasExplicitSortOrder)
+        #expect(explicit.habits[0].sortOrder == 0)
+
+        let json = String(data: makeWebExportJSON(), encoding: .utf8)!.replacingOccurrences(of: "\"sortOrder\": 0,", with: "")
+        let legacy = try exportService.decodeFromJSON(data: Data(json.utf8))
+        #expect(!legacy.habits[0].hasExplicitSortOrder)
+    }
+
+    @Test @MainActor func importAppliesZeroSortOrderToExistingHabits() throws {
+        let container = try ModelContainer(
+            for: Habit.self,
+            HabitEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        let habitA = Habit(name: "A", sortOrder: 0)
+        let habitB = Habit(name: "B", sortOrder: 1)
+        context.insert(habitA)
+        context.insert(habitB)
+        try context.save()
+
+        let exportData = ExportData(
+            exportedAt: Date(),
+            appVersion: "1.0.0",
+            habits: [
+                createSampleExportableHabit(id: habitB.id.uuidString, name: "B", sortOrder: 0),
+                createSampleExportableHabit(id: habitA.id.uuidString, name: "A", sortOrder: 1)
+            ]
+        )
+        ExportService.shared.applyImport(exportData, to: [habitA, habitB], context: context)
+
+        #expect(habitB.sortOrder == 0)
+        #expect(habitA.sortOrder == 1)
     }
 
     private func makeWebExportJSON(
