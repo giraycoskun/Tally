@@ -52,6 +52,19 @@ describe("auth", () => {
     expect((await app.inject({ method: "POST", url: "/api/auth/register", payload: { ...payload, username: "GIRAY" } })).statusCode).toBe(409);
   });
 
+  it("returns 409 when concurrent registrations race on the same username", async () => {
+    const deviceId = "11111111-1111-4111-8111-111111111111";
+    const responses = await Promise.all([
+      app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "race", deviceId } }),
+      app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "RACE", deviceId } })
+    ]);
+
+    const statuses = responses.map((response) => response.statusCode).sort();
+    expect(statuses).toEqual([201, 409]);
+    const users = await database.db.selectFrom("users").selectAll().where("normalized_username", "=", "race").execute();
+    expect(users).toHaveLength(1);
+  });
+
   it("logs in with username plus sync code and supports authenticated session operations", async () => {
     const registered = (await app.inject({
       method: "POST",

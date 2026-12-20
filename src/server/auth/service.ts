@@ -74,6 +74,20 @@ async function upsertDevice(database: DatabaseHandle, userId: string, deviceId: 
     .execute();
 }
 
+function isDuplicateUsernameError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { code?: unknown; message?: unknown; cause?: unknown };
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const message = typeof candidate.message === "string" ? candidate.message : "";
+  if (code === "SQLITE_CONSTRAINT_UNIQUE" && message.includes("users.normalized_username")) {
+    return true;
+  }
+  if (message.includes("UNIQUE constraint failed: users.normalized_username")) {
+    return true;
+  }
+  return candidate.cause ? isDuplicateUsernameError(candidate.cause) : false;
+}
+
 export async function registerUser(database: DatabaseHandle, body: RegisterBody, sessionDays: number): Promise<RegisterResult> {
   const existing = await database.db.selectFrom("users").select("id").where("normalized_username", "=", body.username).executeTakeFirst();
   if (existing) throw new AuthError("Username is unavailable.", 409, "duplicate_username");
@@ -89,9 +103,16 @@ export async function registerUser(database: DatabaseHandle, body: RegisterBody,
     updated_at: now
   };
 
-  await database.db.transaction().execute(async (trx) => {
-    await trx.insertInto("users").values(user).execute();
-  });
+  try {
+    await database.db.transaction().execute(async (trx) => {
+      await trx.insertInto("users").values(user).execute();
+    });
+  } catch (error) {
+    if (isDuplicateUsernameError(error)) {
+      throw new AuthError("Username is unavailable.", 409, "duplicate_username");
+    }
+    throw error;
+  }
   await upsertDevice(database, user.id, body.deviceId, body.deviceName);
   const session = await createSession(database, user.id, body.deviceId, body.deviceName, sessionDays);
 
