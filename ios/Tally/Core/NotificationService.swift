@@ -11,6 +11,12 @@ class NotificationService {
     static let shared = NotificationService()
     
     private init() {}
+
+    static let notificationsEnabledKey = "notificationsEnabled"
+
+    static var isRemindersEnabled: Bool {
+        UserDefaults.standard.object(forKey: notificationsEnabledKey) as? Bool ?? true
+    }
     
     @discardableResult
     func requestPermission() async -> Bool {
@@ -25,6 +31,10 @@ class NotificationService {
     }
     
     func scheduleReminder(for habit: Habit) {
+        guard Self.isRemindersEnabled else {
+            cancelReminder(for: habit)
+            return
+        }
         guard habit.reminderEnabled else { return }
         
         cancelReminder(for: habit)
@@ -41,6 +51,10 @@ class NotificationService {
     }
 
     func syncReminderState(for habit: Habit) {
+        guard Self.isRemindersEnabled else {
+            cancelReminder(for: habit)
+            return
+        }
         guard habit.reminderEnabled else {
             cancelReminder(for: habit)
             return
@@ -204,6 +218,10 @@ class NotificationService {
     }
     
     func scheduleSmartReminders(for habits: [Habit]) {
+        guard Self.isRemindersEnabled else {
+            cancelAllReminders()
+            return
+        }
         for habit in habits where habit.reminderEnabled {
             scheduleReminder(for: habit)
         }
