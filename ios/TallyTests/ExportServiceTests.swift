@@ -28,9 +28,12 @@ struct ExportServiceTests {
             createdAt: createdAt,
             frequency: "Daily",
             targetPerWeek: 7,
+            dailyTarget: 1,
+            sortOrder: 0,
             reminderEnabled: false,
             reminderType: "Single",
             reminderTime: nil,
+            reminderTimes: [],
             periodicStartTime: nil,
             periodicEndTime: nil,
             periodicIntervalHours: 2,
@@ -39,7 +42,7 @@ struct ExportServiceTests {
     }
     
     private func createSampleEntry(completed: Bool = true) -> ExportableHabitEntry {
-        ExportableHabitEntry(id: UUID().uuidString, date: Date(), completed: completed)
+        ExportableHabitEntry(id: UUID().uuidString, date: Date(), completed: completed, count: completed ? 1 : 0)
     }
     
     // MARK: - JSON Encoding/Decoding Tests

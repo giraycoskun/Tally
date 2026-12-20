@@ -79,7 +79,9 @@ struct HabitDetailView: View {
         .alert("Delete Habit?", isPresented: $showingDeleteAlert) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
+                NotificationService.shared.cancelReminder(for: habit)
                 modelContext.delete(habit)
+                try? modelContext.save()
                 dismiss()
             }
         } message: {

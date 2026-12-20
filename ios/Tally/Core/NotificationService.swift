@@ -123,21 +123,43 @@ class NotificationService {
     }
     
     func cancelReminder(for habit: Habit) {
+        cancelReminder(forHabitId: habit.id)
+    }
+
+    func cancelReminder(forHabitId habitId: UUID) {
         let center = UNUserNotificationCenter.current()
+        let habitIdString = habitId.uuidString
         
-        // Cancel single reminders (including legacy single identifier)
-        var singleIds: [String] = [habit.id.uuidString]
+        // Cancel known identifiers immediately, then sweep pending/delivered
+        // requests to catch older or user-expanded reminder counts.
+        var identifiers: [String] = [habitIdString]
         for i in 0..<24 {
-            singleIds.append("\(habit.id.uuidString)-single-\(i)")
+            identifiers.append("\(habitIdString)-single-\(i)")
+            identifiers.append("\(habitIdString)-periodic-\(i)")
         }
-        center.removePendingNotificationRequests(withIdentifiers: singleIds)
-        
-        // Cancel all periodic reminders (up to 12 possible per day)
-        var periodicIds: [String] = []
-        for i in 0..<12 {
-            periodicIds.append("\(habit.id.uuidString)-periodic-\(i)")
+
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+        center.removeDeliveredNotifications(withIdentifiers: identifiers)
+
+        center.getPendingNotificationRequests { requests in
+            let matchingIds = requests
+                .map(\.identifier)
+                .filter { $0 == habitIdString || $0.hasPrefix("\(habitIdString)-") }
+
+            if !matchingIds.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: matchingIds)
+            }
         }
-        center.removePendingNotificationRequests(withIdentifiers: periodicIds)
+
+        center.getDeliveredNotifications { notifications in
+            let matchingIds = notifications
+                .map(\.request.identifier)
+                .filter { $0 == habitIdString || $0.hasPrefix("\(habitIdString)-") }
+
+            if !matchingIds.isEmpty {
+                center.removeDeliveredNotifications(withIdentifiers: matchingIds)
+            }
+        }
     }
     
     func cancelAllReminders() {
