@@ -29,7 +29,7 @@ export function HabitCard({ habit, now, daySwitchHour, onChanged }: { habit: Hab
               ) : habit.dailyTarget > 1 ? (
                 <span><CalendarCheck size={14} /> {todayCount}/{habit.dailyTarget} today</span>
               ) : (
-                <span><BarChart3 size={14} /> {Math.trunc(completionRate(habit, now))}%</span>
+                <span><BarChart3 size={14} /> {Math.trunc(completionRate(habit, now, daySwitchHour))}%</span>
               )}
             </span>
           </span>

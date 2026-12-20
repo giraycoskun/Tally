@@ -290,25 +290,29 @@ final class Habit {
     }
     
     var completionRate: Double {
+        completionRate(at: DateService.now())
+    }
+
+    func completionRate(at now: Date) -> Double {
         let calendar = Calendar.current
-        
+        let dateService = DateService.shared
+        let createdDay = dateService.startOfEffectiveDay(for: createdAt)
+        let today = dateService.startOfEffectiveDay(for: now)
+        let daysSinceCreation = max(calendar.dateComponents([.day], from: createdDay, to: today).day ?? 0, 0)
+
         if frequency == .daily {
-            let daysSinceCreation = calendar.dateComponents([.day], from: createdAt, to: DateService.now()).day ?? 0
-            let totalDays = max(0, daysSinceCreation) + 1
+            let totalDays = daysSinceCreation + 1
             let expectedTotal = totalDays * max(dailyTarget, 1)
-            let completedCount = totalCompletions
-            let rate = Double(completedCount) / Double(expectedTotal) * 100
+            let rate = Double(totalCompletions) / Double(expectedTotal) * 100
             return min(rate, 100)
         } else {
-            // For weekly habits, calculate based on weeks
-            let weeksSinceCreation = calendar.dateComponents([.weekOfYear], from: createdAt, to: DateService.now()).weekOfYear ?? 0
+            let weeksSinceCreation = daysSinceCreation / 7
             guard weeksSinceCreation > 0 else {
                 return min(weeklyProgress * 100, 100)
             }
-            
-            let totalExpected = (weeksSinceCreation + 1) * targetPerWeek
-            let completedCount = totalCompletions
-            let rate = Double(completedCount) / Double(totalExpected) * 100
+
+            let totalExpected = (weeksSinceCreation + 1) * max(targetPerWeek, 1)
+            let rate = Double(totalCompletions) / Double(totalExpected) * 100
             return min(rate, 100)
         }
     }

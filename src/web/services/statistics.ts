@@ -78,7 +78,7 @@ export function appStats(habits: HabitWithEntries[], now: Date, daySwitchHour: n
   }
   return {
     totalCompletions: habits.reduce((sum, habit) => sum + totalCompletions(habit), 0),
-    averageCompletionRate: habits.length ? habits.reduce((sum, habit) => sum + completionRate(habit, now), 0) / habits.length : 0,
+    averageCompletionRate: habits.length ? habits.reduce((sum, habit) => sum + completionRate(habit, now, daySwitchHour), 0) / habits.length : 0,
     bestStreak: habits.reduce((best, habit) => Math.max(best, longestStreak(habit, now, daySwitchHour)), 0),
     habitsCompletedToday: habits.filter((habit) => completionProgressOn(habit, now, daySwitchHour) >= 1).length,
     weeklyTarget,
@@ -86,7 +86,7 @@ export function appStats(habits: HabitWithEntries[], now: Date, daySwitchHour: n
     weeklyGoalRatio: weeklyTarget > 0 ? Math.min(weeklyCompletions / weeklyTarget, 1) : 0,
     fourWeekAverage: fourWeekRatios.length ? Math.min(fourWeekRatios.reduce((sum, ratio) => sum + ratio, 0) / fourWeekRatios.length, 1) : 0,
     consistencyLast30Days: completedDays / 30,
-    rankings: [...habits].sort((a, b) => completionRate(b, now) - completionRate(a, now)),
+    rankings: [...habits].sort((a, b) => completionRate(b, now, daySwitchHour) - completionRate(a, now, daySwitchHour)),
     weekly
   };
 }
@@ -188,7 +188,7 @@ export function behaviorCurve(habit: HabitWithEntries, now: Date, daySwitchHour:
   const ideal = Array.from({ length: endDay - startDay + 1 }, (_, offset) => ({ day: startDay + offset, strength: idealStrength(offset), kind: "ideal" as const }));
   const currentStrength = actual.at(-1)?.strength ?? 0;
   let strength = currentStrength;
-  const rate = completionRate(habit, now) / 100;
+  const rate = completionRate(habit, now, daySwitchHour) / 100;
   const projected: BehaviorPoint[] = [];
   for (let day = daysSinceCreated; day <= endDay; day += 1) {
     if (habit.frequency === "Daily") {

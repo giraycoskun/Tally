@@ -69,7 +69,7 @@ export function HabitDetailView({ habits, settings, refresh }: { habits: HabitWi
       <section className="stats-grid">
         <StatCard title={habit.frequency === "Daily" ? "Day Streak" : "Week Streak"} value={`${currentStreak(habit, now, settings.daySwitchHour)}`} icon={<Flame />} color="#fb923c" />
         <StatCard title="Longest Streak" value={`${longestStreak(habit, now, settings.daySwitchHour)}`} icon={<Trophy />} color="#facc15" />
-        <StatCard title="Completion Rate" value={`${Math.trunc(completionRate(habit, now))}%`} icon={<BarChart3 />} color="#60a5fa" />
+        <StatCard title="Completion Rate" value={`${Math.trunc(completionRate(habit, now, settings.daySwitchHour))}%`} icon={<BarChart3 />} color="#60a5fa" />
         <StatCard title="Total Completions" value={`${totalCompletions(habit)}`} icon={<CheckCircle2 />} color="#22c55e" />
         <StatCard title="Last 7 Days" value={`${completionsBetween(habit, last7Start, end)}/${habit.frequency === "Daily" ? habit.dailyTarget * 7 : habit.targetPerWeek}`} icon={<CalendarCheck />} color={habit.colorHex} />
         <StatCard title="Last 4 Weeks" value={`${completionsBetween(habit, last4Start, end)}/${habit.frequency === "Daily" ? habit.dailyTarget * 28 : habit.targetPerWeek * 4}`} icon={<Calendar />} color={habit.colorHex} />

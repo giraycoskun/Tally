@@ -153,19 +153,21 @@ export function longestStreak(habit: HabitWithEntries, now: Date, daySwitchHour:
   return longest;
 }
 
-export function completionRate(habit: HabitWithEntries, now: Date): number {
+export function completionRate(habit: HabitWithEntries, now: Date, daySwitchHour: number): number {
+  const createdDay = startOfEffectiveDay(new Date(habit.createdAt), daySwitchHour);
+  const today = startOfEffectiveDay(now, daySwitchHour);
+  const daysSinceCreation = Math.max(0, differenceInLocalDays(createdDay, today));
   if (habit.frequency === "Daily") {
-    const daysSinceCreation = differenceInLocalDays(new Date(habit.createdAt), now);
-    const totalDays = Math.max(0, daysSinceCreation) + 1;
+    const totalDays = daysSinceCreation + 1;
     const expectedTotal = totalDays * Math.max(habit.dailyTarget, 1);
     return Math.min((totalCompletions(habit) / expectedTotal) * 100, 100);
   }
 
   const target = positiveWeeklyTarget(habit);
   if (target <= 0) return 0;
-  const weeksSinceCreation = Math.floor(differenceInLocalDays(new Date(habit.createdAt), now) / 7);
+  const weeksSinceCreation = Math.floor(daysSinceCreation / 7);
   if (weeksSinceCreation <= 0) {
-    const createdThisWeekCompletions = completionsThisWeek(habit, now, 0);
+    const createdThisWeekCompletions = completionsThisWeek(habit, now, daySwitchHour);
     return Math.min((createdThisWeekCompletions / target) * 100, 100);
   }
   return Math.min((totalCompletions(habit) / ((weeksSinceCreation + 1) * target)) * 100, 100);

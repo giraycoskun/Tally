@@ -85,7 +85,13 @@ describe("habit completion", () => {
 
   it("caps completion rate at 100 percent", () => {
     const h = habit([[day(2026, 2, 1), true, 4]], { dailyTarget: 1 });
-    expect(completionRate(h, day(2026, 2, 1))).toBe(100);
+    expect(completionRate(h, day(2026, 2, 1), 0)).toBe(100);
+  });
+
+  it("uses effective days for the daily completion rate", () => {
+    const h = habit([[day(2026, 2, 4, 12), true, 1]], { createdAt: day(2026, 2, 4, 10).toISOString() });
+    expect(completionRate(h, day(2026, 2, 5, 2), 3)).toBe(100);
+    expect(completionRate(h, day(2026, 2, 5, 4), 3)).toBe(50);
   });
 
   it("handles non-positive weekly targets without looping or dividing by zero", () => {
@@ -94,7 +100,7 @@ describe("habit completion", () => {
     expect(longestStreak(h, day(2026, 2, 5), 0)).toBe(0);
     expect(isWeeklyGoalMet(h, day(2026, 2, 5), 0)).toBe(false);
     expect(weeklyProgress(h, day(2026, 2, 5), 0)).toBe(0);
-    expect(completionRate(h, day(2026, 2, 5))).toBe(0);
+    expect(completionRate(h, day(2026, 2, 5), 0)).toBe(0);
     expect(() => appStats([h], day(2026, 2, 5), 0)).not.toThrow();
   });
 });

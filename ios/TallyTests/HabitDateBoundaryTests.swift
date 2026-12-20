@@ -472,6 +472,20 @@ struct HabitDateBoundaryTests {
         // 4 completions out of 5 days = 80%
         #expect(habit.completionRate > 0)
     }
+
+    @Test func dailyCompletionRateRespectsDayBoundary() throws {
+        let container = try createTestContainer()
+        let context = container.mainContext
+
+        setDaySwitchHour(3)
+        let habit = Habit(name: "Boundary Rate")
+        context.insert(habit)
+        habit.createdAt = createDate(year: 2026, month: 2, day: 4, hour: 10)
+        habit.toggleCompletion(for: createDate(year: 2026, month: 2, day: 4, hour: 12), context: context)
+
+        #expect(habit.completionRate(at: createDate(year: 2026, month: 2, day: 5, hour: 2)) == 100)
+        #expect(habit.completionRate(at: createDate(year: 2026, month: 2, day: 5, hour: 4)) == 50)
+    }
     
     @Test func boundaryChangePreservesExistingHistory() throws {
         let container = try createTestContainer()

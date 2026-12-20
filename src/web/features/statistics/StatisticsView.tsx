@@ -46,7 +46,7 @@ export function StatisticsView({ habits, settings }: { habits: HabitWithEntries[
         {habits.length === 0 ? <p className="subtle">No habits yet</p> : (
           <div className="ranking-list">
             {stats.rankings.map((habit) => {
-              const rate = completionRate(habit, now);
+              const rate = completionRate(habit, now, settings.daySwitchHour);
               return (
                 <div className="rank-row" key={habit.id}>
                   <SymbolIcon name={habit.icon} />
