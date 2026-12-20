@@ -1,12 +1,21 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { DatabaseHandle } from "../db/sqlite.js";
+import type { RegistrationLimits } from "../app.js";
 import { AuthError, authenticateToken, loginUser, registerUser, revokeSession } from "./service.js";
 import { loginBodySchema, registerBodySchema } from "./schemas.js";
 
 export interface AuthRouteOptions {
   database: DatabaseHandle;
   sessionDays: number;
+  allowRegistration?: boolean;
+  registrationLimits?: Partial<RegistrationLimits>;
 }
+
+const defaultRegistrationLimits: RegistrationLimits = {
+  maxPerWindow: 10,
+  windowMs: 60 * 60 * 1000,
+  maxConcurrent: 2
+};
 
 function clientIp(request: FastifyRequest): string {
   return request.ip || request.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim() || "unknown";
@@ -23,9 +32,45 @@ function authErrorPayload(error: AuthError) {
 }
 
 export async function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptions) {
+  const allowRegistration = options.allowRegistration ?? true;
+  const limits: RegistrationLimits = {
+    ...defaultRegistrationLimits,
+    ...options.registrationLimits
+  };
+  const registrationAttempts = new Map<string, number[]>();
+  let activeRegistrations = 0;
+
+  const consumeRegistrationAttempt = (ipAddress: string): boolean => {
+    const now = Date.now();
+    const windowStart = now - limits.windowMs;
+    const recent = (registrationAttempts.get(ipAddress) ?? []).filter((timestamp) => timestamp > windowStart);
+    if (recent.length >= limits.maxPerWindow) {
+      registrationAttempts.set(ipAddress, recent);
+      return false;
+    }
+    recent.push(now);
+    registrationAttempts.set(ipAddress, recent);
+    if (registrationAttempts.size > 1024) {
+      for (const [ip, timestamps] of registrationAttempts) {
+        if (timestamps.every((timestamp) => timestamp <= windowStart)) {
+          registrationAttempts.delete(ip);
+        }
+      }
+    }
+    return true;
+  };
+
   app.post("/api/auth/register", async (request, reply) => {
+    if (!allowRegistration) return reply.status(403).send({ error: "registration_disabled" });
     const parsed = registerBodySchema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: "invalid_request" });
+    if (activeRegistrations >= limits.maxConcurrent) {
+      return reply.status(429).send({ error: "rate_limited" });
+    }
+    if (!consumeRegistrationAttempt(clientIp(request))) {
+      return reply.status(429).send({ error: "rate_limited" });
+    }
+    activeRegistrations += 1;
     try {
       const result = await registerUser(options.database, parsed.data, options.sessionDays);
       request.log.info({ userId: result.user.id }, "user registered");
@@ -33,6 +78,8 @@ export async function registerAuthRoutes(app: FastifyInstance, options: AuthRout
     } catch (error) {
       if (error instanceof AuthError) return reply.status(error.statusCode).send(authErrorPayload(error));
       throw error;
+    } finally {
+      activeRegistrations -= 1;
     }
   });
 

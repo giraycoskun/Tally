@@ -51,7 +51,15 @@ async function authFetch(path: string, init: RequestInit, token?: string) {
   }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(body.error === "username_unavailable" ? "Username is unavailable." : body.error === "rate_limited" ? "Too many login attempts. Try again later." : "Authentication failed.");
+    throw new Error(
+      body.error === "username_unavailable"
+        ? "Username is unavailable."
+        : body.error === "rate_limited"
+          ? "Too many login attempts. Try again later."
+          : body.error === "registration_disabled"
+            ? "Registration is disabled on this server."
+            : "Authentication failed."
+    );
   }
   return body;
 }

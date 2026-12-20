@@ -75,7 +75,7 @@ npm run build      # PWA in dist/web and server bundle in dist/server
 npm start          # run the bundled sync server
 ```
 
-Copy `.env.example` to `.env` to override `HOST`, `PORT`, `DATABASE_PATH`, `SESSION_DAYS` or `LOG_LEVEL`. Run `npm run server:migrate` to apply SQLite migrations without starting the server.
+Copy `.env.example` to `.env` to override `HOST`, `PORT`, `DATABASE_PATH`, `SESSION_DAYS`, `ALLOW_REGISTRATION` or `LOG_LEVEL`. Set `ALLOW_REGISTRATION=false` to close signup after creating your sync account. Run `npm run server:migrate` to apply SQLite migrations without starting the server.
 
 For the native app:
 

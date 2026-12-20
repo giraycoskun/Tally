@@ -2,10 +2,18 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { DatabaseHandle } from "./db/sqlite.js";
 import { registerAuthRoutes } from "./auth/routes.js";
 
+export interface RegistrationLimits {
+  maxPerWindow: number;
+  windowMs: number;
+  maxConcurrent: number;
+}
+
 export interface BuildServerOptions {
   database: DatabaseHandle;
   sessionDays?: number;
   logger?: boolean | object;
+  allowRegistration?: boolean;
+  registrationLimits?: Partial<RegistrationLimits>;
 }
 
 export function buildServer(options: BuildServerOptions): FastifyInstance {
@@ -28,7 +36,9 @@ export function buildServer(options: BuildServerOptions): FastifyInstance {
 
   void registerAuthRoutes(app, {
     database: options.database,
-    sessionDays: options.sessionDays ?? 60
+    sessionDays: options.sessionDays ?? 60,
+    allowRegistration: options.allowRegistration ?? true,
+    registrationLimits: options.registrationLimits
   });
 
   return app;

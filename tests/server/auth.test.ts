@@ -65,6 +65,74 @@ describe("auth", () => {
     expect(users).toHaveLength(1);
   });
 
+  it("can disable registration while keeping login available", async () => {
+    const registered = (await app.inject({
+      method: "POST",
+      url: "/api/auth/register",
+      payload: { username: "existing", deviceId: "11111111-1111-4111-8111-111111111111" }
+    })).json();
+    const disabledApp = buildServer({ database, logger: false, allowRegistration: false });
+    try {
+      const blocked = await disabledApp.inject({
+        method: "POST",
+        url: "/api/auth/register",
+        payload: { username: "newuser", deviceId: "11111111-1111-4111-8111-111111111111" }
+      });
+      expect(blocked.statusCode).toBe(403);
+      expect(blocked.json()).toEqual({ error: "registration_disabled" });
+
+      const login = await disabledApp.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        payload: { username: "existing", syncCode: registered.syncCode, deviceId: "22222222-2222-4222-8222-222222222222" }
+      });
+      expect(login.statusCode).toBe(200);
+    } finally {
+      await disabledApp.close();
+    }
+  });
+
+  it("rate limits registration attempts per source before hashing", async () => {
+    const limitedApp = buildServer({
+      database,
+      logger: false,
+      registrationLimits: { maxPerWindow: 2, windowMs: 60_000, maxConcurrent: 2 }
+    });
+    try {
+      const deviceId = "11111111-1111-4111-8111-111111111111";
+      const first = await limitedApp.inject({ method: "POST", url: "/api/auth/register", payload: { username: "userone", deviceId } });
+      const second = await limitedApp.inject({ method: "POST", url: "/api/auth/register", payload: { username: "usertwo", deviceId } });
+      const third = await limitedApp.inject({ method: "POST", url: "/api/auth/register", payload: { username: "userthree", deviceId } });
+      expect(first.statusCode).toBe(201);
+      expect(second.statusCode).toBe(201);
+      expect(third.statusCode).toBe(429);
+      expect(third.json()).toEqual({ error: "rate_limited" });
+      const users = await database.db.selectFrom("users").select("id").execute();
+      expect(users).toHaveLength(2);
+    } finally {
+      await limitedApp.close();
+    }
+  });
+
+  it("rejects registration when the concurrency cap is reached", async () => {
+    const saturatedApp = buildServer({
+      database,
+      logger: false,
+      registrationLimits: { maxConcurrent: 0 }
+    });
+    try {
+      const response = await saturatedApp.inject({
+        method: "POST",
+        url: "/api/auth/register",
+        payload: { username: "blocked", deviceId: "11111111-1111-4111-8111-111111111111" }
+      });
+      expect(response.statusCode).toBe(429);
+      expect(await database.db.selectFrom("users").select("id").execute()).toHaveLength(0);
+    } finally {
+      await saturatedApp.close();
+    }
+  });
+
   it("logs in with username plus sync code and supports authenticated session operations", async () => {
     const registered = (await app.inject({
       method: "POST",

@@ -9,6 +9,7 @@ const migrations = runMigrations(database);
 const app = buildServer({
   database,
   sessionDays: env.SESSION_DAYS,
+  allowRegistration: env.ALLOW_REGISTRATION,
   logger: {
     level: env.LOG_LEVEL
   }

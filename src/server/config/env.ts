@@ -6,6 +6,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().max(65535).default(3000),
   DATABASE_PATH: z.string().min(1).default("./data/tally.sqlite"),
   SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(60),
+  ALLOW_REGISTRATION: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info")
 });
 
