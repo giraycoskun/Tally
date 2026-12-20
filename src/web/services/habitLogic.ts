@@ -14,6 +14,10 @@ export function normalizedCount(entry: HabitEntry): number {
   return entry.count > 0 ? entry.count : entry.completed ? 1 : 0;
 }
 
+export function positiveWeeklyTarget(habit: HabitWithEntries): number {
+  return Number.isFinite(habit.targetPerWeek) && habit.targetPerWeek > 0 ? Math.floor(habit.targetPerWeek) : 0;
+}
+
 export function entryIsCompleted(habit: HabitWithEntries, entry: HabitEntry): boolean {
   const count = normalizedCount(entry);
   return habit.frequency === "Daily" ? count >= Math.max(habit.dailyTarget, 1) : count > 0;
@@ -62,11 +66,14 @@ export function completionsThisWeek(habit: HabitWithEntries, now: Date, daySwitc
 }
 
 export function isWeeklyGoalMet(habit: HabitWithEntries, now: Date, daySwitchHour: number): boolean {
-  return completionsThisWeek(habit, now, daySwitchHour) >= habit.targetPerWeek;
+  const target = positiveWeeklyTarget(habit);
+  return target > 0 && completionsThisWeek(habit, now, daySwitchHour) >= target;
 }
 
 export function weeklyProgress(habit: HabitWithEntries, now: Date, daySwitchHour: number): number {
-  return Math.min(completionsThisWeek(habit, now, daySwitchHour) / habit.targetPerWeek, 1);
+  const target = positiveWeeklyTarget(habit);
+  if (target <= 0) return 0;
+  return Math.min(completionsThisWeek(habit, now, daySwitchHour) / target, 1);
 }
 
 export function currentStreak(habit: HabitWithEntries, now: Date, daySwitchHour: number): number {
@@ -85,11 +92,13 @@ export function currentStreak(habit: HabitWithEntries, now: Date, daySwitchHour:
     return streak;
   }
 
+  const target = positiveWeeklyTarget(habit);
+  if (target <= 0) return 0;
   let streak = 0;
   let weekStart = startOfEffectiveWeek(now, daySwitchHour);
   for (;;) {
     const weekEnd = addDays(weekStart, 6);
-    if (completionsBetween(habit, weekStart, weekEnd) >= habit.targetPerWeek) {
+    if (completionsBetween(habit, weekStart, weekEnd) >= target) {
       streak += 1;
       weekStart = addDays(weekStart, -7);
     } else {
@@ -122,6 +131,8 @@ export function longestStreak(habit: HabitWithEntries, now: Date, daySwitchHour:
     return longest;
   }
 
+  const target = positiveWeeklyTarget(habit);
+  if (target <= 0) return 0;
   const completedEntries = habit.entries.filter((entry) => entryIsCompleted(habit, entry));
   if (completedEntries.length === 0) return 0;
   const first = completedEntries.map((entry) => new Date(entry.date)).sort((a, b) => a.getTime() - b.getTime())[0];
@@ -131,7 +142,7 @@ export function longestStreak(habit: HabitWithEntries, now: Date, daySwitchHour:
   let current = 0;
   while (weekStart <= today) {
     const weekEnd = addDays(weekStart, 6);
-    if (completionsBetween(habit, weekStart, weekEnd) >= habit.targetPerWeek) {
+    if (completionsBetween(habit, weekStart, weekEnd) >= target) {
       current += 1;
       longest = Math.max(longest, current);
     } else {
@@ -150,12 +161,14 @@ export function completionRate(habit: HabitWithEntries, now: Date): number {
     return Math.min((totalCompletions(habit) / expectedTotal) * 100, 100);
   }
 
+  const target = positiveWeeklyTarget(habit);
+  if (target <= 0) return 0;
   const weeksSinceCreation = Math.floor(differenceInLocalDays(new Date(habit.createdAt), now) / 7);
   if (weeksSinceCreation <= 0) {
     const createdThisWeekCompletions = completionsThisWeek(habit, now, 0);
-    return Math.min((createdThisWeekCompletions / habit.targetPerWeek) * 100, 100);
+    return Math.min((createdThisWeekCompletions / target) * 100, 100);
   }
-  return Math.min((totalCompletions(habit) / ((weeksSinceCreation + 1) * habit.targetPerWeek)) * 100, 100);
+  return Math.min((totalCompletions(habit) / ((weeksSinceCreation + 1) * target)) * 100, 100);
 }
 
 export interface ToggleResult {

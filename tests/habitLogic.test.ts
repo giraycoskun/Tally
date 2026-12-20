@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HabitWithEntries } from "../src/web/models/habit";
-import { completionCountOn, completionProgressOn, completionRate, currentStreak, longestStreak, toggleCompletion } from "../src/web/services/habitLogic";
+import { completionCountOn, completionProgressOn, completionRate, currentStreak, longestStreak, isWeeklyGoalMet, toggleCompletion, weeklyProgress } from "../src/web/services/habitLogic";
 import { contributionGridForHabit, appStats } from "../src/web/services/statistics";
 import { startOfEffectiveDay, toStoredDay } from "../src/web/utils/date";
 
@@ -86,6 +86,16 @@ describe("habit completion", () => {
   it("caps completion rate at 100 percent", () => {
     const h = habit([[day(2026, 2, 1), true, 4]], { dailyTarget: 1 });
     expect(completionRate(h, day(2026, 2, 1))).toBe(100);
+  });
+
+  it("handles non-positive weekly targets without looping or dividing by zero", () => {
+    const h = habit([[day(2026, 2, 5), true, 1]], { frequency: "Weekly", targetPerWeek: 0 });
+    expect(currentStreak(h, day(2026, 2, 5), 0)).toBe(0);
+    expect(longestStreak(h, day(2026, 2, 5), 0)).toBe(0);
+    expect(isWeeklyGoalMet(h, day(2026, 2, 5), 0)).toBe(false);
+    expect(weeklyProgress(h, day(2026, 2, 5), 0)).toBe(0);
+    expect(completionRate(h, day(2026, 2, 5))).toBe(0);
+    expect(() => appStats([h], day(2026, 2, 5), 0)).not.toThrow();
   });
 });
 

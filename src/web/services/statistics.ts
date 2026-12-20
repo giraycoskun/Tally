@@ -6,6 +6,7 @@ import {
   completionRate,
   completionsBetween,
   longestStreak,
+  positiveWeeklyTarget,
   totalCompletions
 } from "./habitLogic";
 
@@ -150,13 +151,14 @@ export function actualStrengthHistory(habit: HabitWithEntries, now: Date, daySwi
   let currentWeek = 0;
   let completionsThisWeekCount = 0;
   let weekStartDay = 0;
+  const weeklyTarget = Math.max(1, positiveWeeklyTarget(habit));
   for (let day = 0; day <= totalDays; day += 1) {
     const weekIndex = Math.floor(day / 7);
     if (weekIndex > currentWeek) {
-      if (completionsThisWeekCount >= habit.targetPerWeek) {
+      if (completionsThisWeekCount >= weeklyTarget) {
         strength = Math.min(strength + 0.12 * (1 - strength), 1);
       } else if (currentWeek > 0) {
-        const completionRatio = completionsThisWeekCount / habit.targetPerWeek;
+        const completionRatio = completionsThisWeekCount / weeklyTarget;
         strength = Math.max(strength - 0.15 * (1 - completionRatio) * (1 - strength * 0.5), 0);
       }
       for (let d = weekStartDay; d < day; d += 1) points.push({ day: d, strength, kind: "actual" });
@@ -166,7 +168,7 @@ export function actualStrengthHistory(habit: HabitWithEntries, now: Date, daySwi
     }
     completionsThisWeekCount += dailyCounts.get(day) ?? 0;
   }
-  const currentWeekBonus = Math.min(completionsThisWeekCount / habit.targetPerWeek, 1) * 0.12 * (1 - strength) * 0.5;
+  const currentWeekBonus = Math.min(completionsThisWeekCount / weeklyTarget, 1) * 0.12 * (1 - strength) * 0.5;
   for (let d = weekStartDay; d <= totalDays; d += 1) points.push({ day: d, strength: Math.min(strength + currentWeekBonus, 1), kind: "actual" });
   return points;
 }

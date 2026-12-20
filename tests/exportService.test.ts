@@ -75,4 +75,32 @@ describe("export import identity handling", () => {
     expect(entry?.id).toBe(entryId);
     expect(entry?.habitId).toBe(habitId);
   });
+
+  it("rejects invalid imports without touching existing data", async () => {
+    await importData(makeExport(habitId, entryId, "Read", 1));
+    const invalidTarget = {
+      exportedAt: "2026-02-02T00:00:00.000Z",
+      appVersion: "1.0.0",
+      habits: [{ ...makeHabit(habitId, "Corrupt"), frequency: "Weekly", targetPerWeek: 0, entries: [] }]
+    };
+
+    await expect(importData(invalidTarget)).rejects.toThrow(/targetPerWeek/);
+    const habits = await db.habits.toArray();
+    expect(habits).toHaveLength(1);
+    expect(habits[0].name).toBe("Read");
+    expect(await db.entries.count()).toBe(1);
+  });
+
+  it("rejects malformed fields and oversized collections", async () => {
+    const base = makeExport(habitId, entryId, "Read", 1);
+    await expect(importData({ exportedAt: "not-a-date", appVersion: "1", habits: [] })).rejects.toThrow(/exportedAt/);
+    await expect(importData({ ...base, habits: [{ ...base.habits[0], frequency: "Monthly" }] })).rejects.toThrow(/frequency/);
+    await expect(
+      importData({
+        ...base,
+        habits: [{ ...base.habits[0], reminderTimes: Array.from({ length: 65 }, () => "2026-02-01T00:00:00.000Z") }]
+      })
+    ).rejects.toThrow(/reminderTimes/);
+    expect(await db.habits.count()).toBe(0);
+  });
 });

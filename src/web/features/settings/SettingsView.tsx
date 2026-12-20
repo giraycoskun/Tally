@@ -4,7 +4,7 @@ import type { AppSettings, HabitWithEntries, SyncAccount, ThemeName } from "../.
 import { themeNames } from "../../theme/theme";
 import { describeReminderLimits, requestReminderPermission } from "../../services/reminderService";
 import { updateSettings } from "../../hooks/useLiveData";
-import { downloadExport, importData, type ExportData } from "../../services/exportService";
+import { downloadExport, importData } from "../../services/exportService";
 import { resetAllData } from "../../services/repository";
 import { connectSyncAccount, disconnectSyncAccount, listSessions, registerSyncAccount, revokeSession, type SessionSummary } from "../../services/syncAuthService";
 
@@ -13,6 +13,7 @@ export function SettingsView({ habits, settings, syncAccount, refresh }: { habit
   const [confirmReset, setConfirmReset] = useState(false);
   const [syncMode, setSyncMode] = useState<"create" | "connect" | null>(null);
   const [syncCode, setSyncCode] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const totalEntries = habits.reduce((sum, habit) => sum + habit.entries.length, 0);
@@ -88,13 +89,22 @@ export function SettingsView({ habits, settings, syncAccount, refresh }: { habit
           type="file"
           accept="application/json"
           onChange={async (event) => {
-            const file = event.target.files?.[0];
+            const input = event.target;
+            const file = input.files?.[0];
             if (!file) return;
-            const parsed = JSON.parse(await file.text()) as ExportData;
-            await importData(parsed);
-            refresh();
+            setImportError(null);
+            try {
+              const parsed: unknown = JSON.parse(await file.text());
+              await importData(parsed);
+              refresh();
+            } catch (error) {
+              setImportError(error instanceof Error ? error.message : "Import failed.");
+            } finally {
+              input.value = "";
+            }
           }}
         />
+        {importError ? <p className="form-error" role="alert">{importError}</p> : null}
       </section>
 
       <section className="settings-section">
