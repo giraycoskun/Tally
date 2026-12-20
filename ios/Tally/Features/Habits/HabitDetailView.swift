@@ -670,8 +670,14 @@ struct HabitDetailView: View {
                 .font(.headline)
                 .foregroundColor(.white)
             
+            let dateService = DateService.shared
+            let calendar = Calendar.current
+            let completedDays = habit.completedDayStarts()
             let recentEntries = habit.entries
-                .filter { habit.isCompletedOn(date: $0.date) }
+                .filter { entry in
+                    let effectiveDay = dateService.startOfEffectiveDay(for: entry.date)
+                    return completedDays.contains(calendar.startOfDay(for: effectiveDay))
+                }
                 .sorted { $0.date > $1.date }
                 .prefix(6)
             let activityItems: [(date: Date, isCreation: Bool)] =

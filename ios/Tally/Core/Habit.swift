@@ -316,6 +316,11 @@ final class Habit {
         }
     }
     
+    func completedDayStarts() -> Set<Date> {
+        let calendar = Calendar.current
+        return Set(entries.filter { isEntryCompleted($0) }.map { calendar.startOfDay(for: $0.date) })
+    }
+
     func isCompletedOn(date: Date) -> Bool {
         let dateService = DateService.shared
         let effectiveDay = dateService.startOfEffectiveDay(for: date)
