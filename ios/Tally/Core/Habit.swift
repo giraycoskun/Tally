@@ -28,6 +28,11 @@ enum ReminderType: String, Codable, CaseIterable {
     }
 }
 
+struct HabitDayIndex {
+    let entriesByDay: [Date: HabitEntry]
+    let completedDays: Set<Date>
+}
+
 @Model
 final class Habit {
     var id: UUID
@@ -319,6 +324,40 @@ final class Habit {
     func completedDayStarts() -> Set<Date> {
         let calendar = Calendar.current
         return Set(entries.filter { isEntryCompleted($0) }.map { calendar.startOfDay(for: $0.date) })
+    }
+
+    func makeDayIndex() -> HabitDayIndex {
+        let calendar = Calendar.current
+        var entriesByDay: [Date: HabitEntry] = [:]
+        var completedDays = Set<Date>()
+        for entry in entries {
+            let day = calendar.startOfDay(for: entry.date)
+            if entriesByDay[day] == nil {
+                entriesByDay[day] = entry
+            }
+            if isEntryCompleted(entry) {
+                completedDays.insert(day)
+            }
+        }
+        return HabitDayIndex(entriesByDay: entriesByDay, completedDays: completedDays)
+    }
+
+    func completionCount(on date: Date, using dayIndex: HabitDayIndex) -> Int {
+        let targetDay = DateService.shared.startOfEffectiveDay(for: date)
+        guard let entry = dayIndex.entriesByDay[targetDay] else { return 0 }
+        return normalizedCount(for: entry)
+    }
+
+    func completionProgress(on date: Date, using dayIndex: HabitDayIndex) -> Double {
+        if frequency == .daily {
+            return min(Double(completionCount(on: date, using: dayIndex)) / Double(max(dailyTarget, 1)), 1.0)
+        }
+        return isCompletedOn(date: date, using: dayIndex) ? 1.0 : 0.0
+    }
+
+    func isCompletedOn(date: Date, using dayIndex: HabitDayIndex) -> Bool {
+        let targetDay = DateService.shared.startOfEffectiveDay(for: date)
+        return dayIndex.completedDays.contains(targetDay)
     }
 
     func isCompletedOn(date: Date) -> Bool {

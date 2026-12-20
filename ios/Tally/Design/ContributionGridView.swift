@@ -50,11 +50,11 @@ struct ContributionGridView: View {
         return weekColumns
     }
 
-    private func isWeeklyGoalMet(for week: [Date]) -> Bool {
-        guard habit.frequency == .weekly, let weekStart = week.first, let weekEnd = week.last else {
+    private func isWeeklyGoalMet(for week: [Date], dayIndex: HabitDayIndex) -> Bool {
+        guard habit.frequency == .weekly, habit.targetPerWeek > 0 else {
             return false
         }
-        let completionsInWeek = habit.completions(from: weekStart, to: weekEnd)
+        let completionsInWeek = week.reduce(0) { $0 + habit.completionCount(on: $1, using: dayIndex) }
         return completionsInWeek >= habit.targetPerWeek
     }
     
@@ -68,17 +68,22 @@ struct ContributionGridView: View {
         GeometryReader { geometry in
             let weeks = weeksToShow(for: geometry.size.width)
             let dateGrid = dates(weeks: weeks)
+            let dayIndex = habit.makeDayIndex()
+            let today = DateService.shared.startOfEffectiveDay(for: DateService.now())
+            let habitColor = habit.color
             
             HStack(spacing: spacing) {
                 ForEach(Array(dateGrid.enumerated()), id: \.offset) { _, week in
-                    let weekGoalMet = isWeeklyGoalMet(for: week)
+                    let weekGoalMet = isWeeklyGoalMet(for: week, dayIndex: dayIndex)
                     VStack(spacing: spacing) {
                         ForEach(week, id: \.self) { date in
                             ContributionCell(
                                 date: date,
-                                progress: habit.completionProgress(on: date),
-                                isCompleted: habit.isCompletedOn(date: date),
-                                color: habit.color,
+                                progress: habit.completionProgress(on: date, using: dayIndex),
+                                isCompleted: habit.isCompletedOn(date: date, using: dayIndex),
+                                isToday: date == today,
+                                isFuture: date > today,
+                                color: habitColor,
                                 size: cellSize,
                                 highlightWeek: weekGoalMet
                             )
@@ -89,11 +94,11 @@ struct ContributionGridView: View {
                     }
                     .background(
                         RoundedRectangle(cornerRadius: 4)
-                            .fill(weekGoalMet ? habit.color.opacity(0.18) : Color.clear)
+                            .fill(weekGoalMet ? habitColor.opacity(0.18) : Color.clear)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
-                            .stroke(weekGoalMet ? habit.color : Color.clear, lineWidth: 2)
+                            .stroke(weekGoalMet ? habitColor : Color.clear, lineWidth: 2)
                     )
                 }
             }
@@ -106,20 +111,11 @@ struct ContributionCell: View {
     let date: Date
     let progress: Double
     let isCompleted: Bool
+    let isToday: Bool
+    let isFuture: Bool
     let color: Color
     let size: CGFloat
     let highlightWeek: Bool
-    @AppStorage("daySwitchHour") private var daySwitchHour: Int = 0
-    
-    private var isToday: Bool {
-        let _ = daySwitchHour
-        return DateService.shared.isEffectivelyToday(date)
-    }
-    
-    private var isFuture: Bool {
-        let _ = daySwitchHour
-        return date > DateService.shared.startOfEffectiveDay(for: DateService.now())
-    }
     
     var body: some View {
         RoundedRectangle(cornerRadius: 2)

@@ -521,6 +521,30 @@ struct HabitDateBoundaryTests {
         #expect(habit.currentStreak == 3)
         #expect(habit.longestStreak == 3)
     }
+
+    @Test func dayIndexPreservesDuplicateDaySemantics() throws {
+        let container = try createTestContainer()
+        let context = container.mainContext
+
+        setDaySwitchHour(0)
+        let habit = Habit(name: "Duplicates", dailyTarget: 2)
+        context.insert(habit)
+        let day = createDate(year: 2026, month: 2, day: 5, hour: 0)
+        let first = HabitEntry(date: day, completed: false, count: 1)
+        first.habit = habit
+        habit.entries.append(first)
+        context.insert(first)
+        let second = HabitEntry(date: day, completed: true, count: 2)
+        second.habit = habit
+        habit.entries.append(second)
+        context.insert(second)
+
+        let index = habit.makeDayIndex()
+        #expect(habit.completionCount(on: day, using: index) == 1)
+        #expect(habit.completionProgress(on: day, using: index) == 0.5)
+        #expect(habit.isCompletedOn(date: day, using: index))
+        #expect(habit.isCompletedOn(date: day))
+    }
     
     @Test func boundaryChangePreservesExistingHistory() throws {
         let container = try createTestContainer()

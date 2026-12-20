@@ -384,16 +384,20 @@ struct OverallActivityGrid: View {
     private let cellSize: CGFloat = 14
     private let spacing: CGFloat = 3
     
+    private struct IndexedHabit {
+        let habit: Habit
+        let dayIndex: HabitDayIndex
+    }
+    
     private var effectiveToday: Date {
         let _ = daySwitchHour
         return DateService.shared.startOfEffectiveDay(for: DateService.now())
     }
     
-    private func completionIntensity(for date: Date) -> Double {
-        let _ = daySwitchHour
-        guard !habits.isEmpty else { return 0 }
-        let totalProgress = habits.reduce(0.0) { $0 + $1.completionProgress(on: date) }
-        return totalProgress / Double(habits.count)
+    private func completionIntensity(for date: Date, indexedHabits: [IndexedHabit]) -> Double {
+        guard !indexedHabits.isEmpty else { return 0 }
+        let totalProgress = indexedHabits.reduce(0.0) { $0 + $1.habit.completionProgress(on: date, using: $1.dayIndex) }
+        return totalProgress / Double(indexedHabits.count)
     }
     
     private func weeksToShow(for width: CGFloat) -> Int {
@@ -405,6 +409,8 @@ struct OverallActivityGrid: View {
     var body: some View {
         GeometryReader { geometry in
             let weeks = weeksToShow(for: geometry.size.width)
+            let today = effectiveToday
+            let indexedHabits = habits.map { IndexedHabit(habit: $0, dayIndex: $0.makeDayIndex()) }
             
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: spacing) {
@@ -412,10 +418,10 @@ struct OverallActivityGrid: View {
                         VStack(spacing: spacing) {
                             ForEach(0..<7, id: \.self) { dayOffset in
                                 let totalDaysBack = (weeks - 1 - weekOffset) * 7 + (6 - dayOffset)
-                                let date = calendar.date(byAdding: .day, value: -totalDaysBack, to: effectiveToday)!
+                                let date = calendar.date(byAdding: .day, value: -totalDaysBack, to: today)!
                                 
                                 RoundedRectangle(cornerRadius: 2)
-                                    .fill(cellColor(for: date))
+                                    .fill(cellColor(for: date, today: today, indexedHabits: indexedHabits))
                                     .frame(width: cellSize, height: cellSize)
                             }
                         }
@@ -447,12 +453,12 @@ struct OverallActivityGrid: View {
         .frame(height: 7 * cellSize + 6 * spacing + 30)
     }
     
-    private func cellColor(for date: Date) -> Color {
-        if date > effectiveToday {
+    private func cellColor(for date: Date, today: Date, indexedHabits: [IndexedHabit]) -> Color {
+        if date > today {
             return AppTheme.surfaceBackground
         }
         
-        let intensity = completionIntensity(for: date)
+        let intensity = completionIntensity(for: date, indexedHabits: indexedHabits)
         if intensity == 0 {
             return AppTheme.mediumPurple
         }
