@@ -35,22 +35,41 @@ export async function downloadExport() {
   URL.revokeObjectURL(url);
 }
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeId(value: string): string {
+  return uuidPattern.test(value) ? value.toLowerCase() : value;
+}
+
 export async function importData(data: ExportData) {
   await db.transaction("rw", db.habits, db.entries, async () => {
+    const existingEntries = await db.entries.toArray();
+    const entriesById = new Map(existingEntries.map((entry) => [normalizeId(entry.id), entry]));
+    const existingHabits = await db.habits.toArray();
+    const habitsById = new Map(existingHabits.map((habit) => [normalizeId(habit.id), habit]));
+
     for (const incoming of data.habits) {
       const { entries, ...habit } = incoming;
-      const existing = await db.habits.get(habit.id);
+      const existingHabit = habitsById.get(normalizeId(habit.id));
+      const storedHabitId = existingHabit?.id ?? normalizeId(habit.id);
       const normalizedHabit: Habit = {
         ...habit,
+        id: storedHabitId,
         dailyTarget: habit.dailyTarget ?? 1,
         sortOrder: habit.sortOrder ?? (await db.habits.count()),
         reminderTimes: habit.reminderTimes ?? [],
         reminderType: habit.reminderType ?? "Single",
         periodicIntervalHours: habit.periodicIntervalHours ?? 2
       };
-      await db.habits.put({ ...existing, ...normalizedHabit });
+      const storedHabit = { ...existingHabit, ...normalizedHabit };
+      await db.habits.put(storedHabit);
+      habitsById.set(normalizeId(storedHabitId), storedHabit);
       for (const entry of entries ?? []) {
-        await db.entries.put({ ...entry, habitId: habit.id });
+        const existingEntry = entriesById.get(normalizeId(entry.id));
+        const storedEntryId = existingEntry?.id ?? normalizeId(entry.id);
+        const storedEntry = { ...existingEntry, ...entry, id: storedEntryId, habitId: storedHabitId };
+        await db.entries.put(storedEntry);
+        entriesById.set(normalizeId(storedEntryId), storedEntry);
       }
     }
   });
