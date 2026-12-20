@@ -95,6 +95,15 @@ export function weeklyProgress(habit: HabitWithEntries, now: Date, daySwitchHour
   return Math.min(completionsThisWeek(habit, now, daySwitchHour) / target, 1);
 }
 
+function weeklyCompletionTotals(habit: HabitWithEntries): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const entry of habit.entries) {
+    const weekKey = localDateKey(startOfEffectiveWeek(new Date(entry.date), 0));
+    totals.set(weekKey, (totals.get(weekKey) ?? 0) + normalizedCount(entry));
+  }
+  return totals;
+}
+
 export function currentStreak(habit: HabitWithEntries, now: Date, daySwitchHour: number): number {
   if (habit.frequency === "Daily") {
     const completed = new Set(
@@ -113,17 +122,14 @@ export function currentStreak(habit: HabitWithEntries, now: Date, daySwitchHour:
 
   const target = positiveWeeklyTarget(habit);
   if (target <= 0) return 0;
+  const totals = weeklyCompletionTotals(habit);
   let streak = 0;
   let weekStart = startOfEffectiveWeek(now, daySwitchHour);
-  for (;;) {
-    const weekEnd = addDays(weekStart, 6);
-    if (completionsBetween(habit, weekStart, weekEnd) >= target) {
-      streak += 1;
-      weekStart = addDays(weekStart, -7);
-    } else {
-      return streak;
-    }
+  while ((totals.get(localDateKey(weekStart)) ?? 0) >= target) {
+    streak += 1;
+    weekStart = addDays(weekStart, -7);
   }
+  return streak;
 }
 
 export function longestStreak(habit: HabitWithEntries, now: Date, daySwitchHour: number): number {
@@ -157,11 +163,11 @@ export function longestStreak(habit: HabitWithEntries, now: Date, daySwitchHour:
   const first = completedEntries.map((entry) => new Date(entry.date)).sort((a, b) => a.getTime() - b.getTime())[0];
   let weekStart = startOfEffectiveWeek(first, 0);
   const today = startOfEffectiveDay(now, daySwitchHour);
+  const totals = weeklyCompletionTotals(habit);
   let longest = 0;
   let current = 0;
   while (weekStart <= today) {
-    const weekEnd = addDays(weekStart, 6);
-    if (completionsBetween(habit, weekStart, weekEnd) >= target) {
+    if ((totals.get(localDateKey(weekStart)) ?? 0) >= target) {
       current += 1;
       longest = Math.max(longest, current);
     } else {

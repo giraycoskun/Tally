@@ -208,22 +208,13 @@ final class Habit {
         } else {
             // For weekly habits, count consecutive weeks where goal was met
             guard targetPerWeek > 0 else { return 0 }
+            let weeklyTotals = weeklyCompletionTotals()
             var streak = 0
             var weekStart = dateService.startOfEffectiveWeek(for: DateService.now())
             
-            while true {
-                let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart)!
-            let completionsInWeek = entries.filter { entry in
-                    let entryDay = calendar.startOfDay(for: entry.date)
-                    return entryDay >= weekStart && entryDay <= weekEnd
-                }.reduce(0) { $0 + normalizedCount(for: $1) }
-                
-                if completionsInWeek >= targetPerWeek {
-                    streak += 1
-                    weekStart = calendar.date(byAdding: .day, value: -7, to: weekStart)!
-                } else {
-                    break
-                }
+            while (weeklyTotals[weekStart, default: 0] >= targetPerWeek) {
+                streak += 1
+                weekStart = calendar.date(byAdding: .day, value: -7, to: weekStart)!
             }
             
             return streak
@@ -260,25 +251,18 @@ final class Habit {
         } else {
             // For weekly, find longest streak of weeks meeting goal
             guard targetPerWeek > 0 else { return 0 }
-            guard !entries.isEmpty else { return 0 }
-            
             let sortedDates = entries.filter { isEntryCompleted($0) }.map { $0.date }.sorted()
             guard let firstDate = sortedDates.first else { return 0 }
-            
-            var weekStart = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: firstDate))!
+
+            let weeklyTotals = weeklyCompletionTotals()
+            var weekStart = dateService.startOfEffectiveWeek(for: calendar.startOfDay(for: firstDate))
             let effectiveToday = dateService.startOfEffectiveDay(for: DateService.now())
             
             var longest = 0
             var current = 0
             
             while weekStart <= effectiveToday {
-                let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart)!
-                let completionsInWeek = entries.filter { entry in
-                    let entryDay = calendar.startOfDay(for: entry.date)
-                    return entryDay >= weekStart && entryDay <= weekEnd
-                }.reduce(0) { $0 + normalizedCount(for: $1) }
-                
-                if completionsInWeek >= targetPerWeek {
+                if weeklyTotals[weekStart, default: 0] >= targetPerWeek {
                     current += 1
                     longest = max(longest, current)
                 } else {
@@ -290,6 +274,18 @@ final class Habit {
             
             return longest
         }
+    }
+
+    private func weeklyCompletionTotals() -> [Date: Int] {
+        let calendar = Calendar.current
+        let dateService = DateService.shared
+        var totals: [Date: Int] = [:]
+        for entry in entries {
+            let entryDay = calendar.startOfDay(for: entry.date)
+            let weekStart = dateService.startOfEffectiveWeek(for: entryDay)
+            totals[weekStart, default: 0] += normalizedCount(for: entry)
+        }
+        return totals
     }
     
     var completionRate: Double {

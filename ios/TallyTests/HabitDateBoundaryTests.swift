@@ -501,6 +501,26 @@ struct HabitDateBoundaryTests {
         #expect(habit.weeklyProgress == 0)
         #expect(!habit.isWeeklyGoalMet)
     }
+
+    @Test func weeklyStreakAggregatesAcrossWeeks() throws {
+        let container = try createTestContainer()
+        let context = container.mainContext
+
+        setDaySwitchHour(0)
+        let habit = Habit(name: "Weekly Streak", frequency: .weekly, targetPerWeek: 2)
+        context.insert(habit)
+        let weekStart = DateService.shared.startOfEffectiveWeek(for: Date())
+        let calendar = Calendar.current
+        for weekOffset in 0..<3 {
+            for dayOffset in 0..<2 {
+                let date = calendar.date(byAdding: .day, value: -7 * weekOffset + dayOffset, to: weekStart)!
+                habit.toggleCompletion(for: date, context: context)
+            }
+        }
+
+        #expect(habit.currentStreak == 3)
+        #expect(habit.longestStreak == 3)
+    }
     
     @Test func boundaryChangePreservesExistingHistory() throws {
         let container = try createTestContainer()

@@ -83,6 +83,20 @@ describe("habit completion", () => {
     expect(longestStreak(h, day(2026, 2, 24), 0)).toBe(2);
   });
 
+  it("aggregates weekly streak totals across sparse weeks", () => {
+    const h = habit([
+      [day(2026, 2, 1), true, 1],
+      [day(2026, 2, 8), true, 1],
+      [day(2026, 2, 9), true, 1],
+      [day(2026, 2, 15), true, 1],
+      [day(2026, 2, 16), true, 1],
+      [day(2026, 2, 22), true, 1],
+      [day(2026, 2, 23), true, 1]
+    ], { frequency: "Weekly", targetPerWeek: 2 });
+    expect(currentStreak(h, day(2026, 2, 24), 0)).toBe(3);
+    expect(longestStreak(h, day(2026, 2, 24), 0)).toBe(3);
+  });
+
   it("caps completion rate at 100 percent", () => {
     const h = habit([[day(2026, 2, 1), true, 4]], { dailyTarget: 1 });
     expect(completionRate(h, day(2026, 2, 1), 0)).toBe(100);
