@@ -160,6 +160,49 @@ struct ExportServiceTests {
         }
     }
     
+    @Test func decodesWebExportsWithFractionalSeconds() throws {
+        let json = """
+        {
+          "exportedAt": "2026-02-07T12:00:00.000Z",
+          "appVersion": "1.0.0-web",
+          "habits": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "Read",
+              "icon": "book.fill",
+              "colorHex": "#4CAF50",
+              "createdAt": "2026-02-01T09:30:00.123Z",
+              "frequency": "Daily",
+              "targetPerWeek": 7,
+              "dailyTarget": 1,
+              "sortOrder": 0,
+              "reminderEnabled": true,
+              "reminderType": "Single",
+              "reminderTime": "2026-01-01T09:00:00.000Z",
+              "reminderTimes": ["2026-01-01T09:00:00.000Z"],
+              "periodicStartTime": null,
+              "periodicEndTime": null,
+              "periodicIntervalHours": 2,
+              "entries": [
+                {
+                  "id": "22222222-2222-4222-8222-222222222222",
+                  "date": "2026-02-01T00:00:00.000Z",
+                  "completed": true,
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+        """
+        let decoded = try exportService.decodeFromJSON(data: Data(json.utf8))
+        let expectedEntryDate = ISO8601DateFormatter().date(from: "2026-02-01T00:00:00Z")
+        #expect(decoded.appVersion == "1.0.0-web")
+        #expect(decoded.habits.count == 1)
+        #expect(decoded.habits[0].reminderTime == ISO8601DateFormatter().date(from: "2026-01-01T09:00:00Z"))
+        #expect(decoded.habits[0].entries.first?.date == expectedEntryDate)
+    }
+    
     // MARK: - Equatable Tests
     
     @Test func exportDataEquatable() {
