@@ -3,9 +3,38 @@
 .AppleDouble
 .LSOverride
 
+# Node and builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+vitest.config.js
+vitest.config.d.ts
+*.log
+
+# Environment and local data
+.env
+.env.*
+!.env.example
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+
+# Local agent scratch
+.amp/portals/
+.amp/in/
+
 # Xcode
 build/
 DerivedData/
+ios/DerivedData/
+ios/.build/
 *.pbxuser
 !default.pbxuser
 *.mode1v3
@@ -15,6 +44,8 @@ DerivedData/
 *.perspectivev3
 !default.perspectivev3
 xcuserdata/
+ios/Tally.xcodeproj/project.xcworkspace/xcuserdata/
+ios/Tally.xcodeproj/xcuserdata/
 *.xccheckout
 *.xcscmblueprint
 

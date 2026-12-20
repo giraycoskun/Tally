@@ -1,32 +1,27 @@
 # Changelog
 
+All notable changes to the Tally web app/PWA and sync server are recorded here.
+The native iOS app is versioned and released independently; see
+[`ios/CHANGELOG.md`](ios/CHANGELOG.md).
+
+The project follows semantic versioning. Web/server releases use tags named
+`vX.Y.Z`; native iOS releases use `ios-vX.Y.Z`.
+
 ## [Unreleased]
 
-## [1.3.1] - 2026-03-01
-- Add JSON export and import for Habits.
-- Update UI  on Today and Hbait views.
+### Changed
 
-## [1.3.0] - 2026-02-07
-- Added sort order for Habit views.
-- Add migratino plan for habit data.
-    
-## [1.2.0] - 2026-02-06
-### Added
-- Multiple per Day option for Habits.
-- Unit and UI Tests are added to the project.
+- Merged the former `tally-web` project into the main Tally repository next to
+  the native iOS app under `ios/`, matching the Hubblarr monorepo layout: root
+  PWA and Fastify sync server under `src/web` and `src/server`, shared `tests/`,
+  and the SwiftUI app in `ios/` with XcodeGen and `ios-v*` releases.
 
-## [1.1.0] - 2026-02-06
-### Added
-- Alstore Source Files are added to the project.
-- Dynamic Theming is added to the project.
-- Day Boundary setting is added to the project.
-- Dynamic App Version is added to the UI.
-- Creation Date is shown at Habit Detail View.
-- Add additional stat overviews and behaviour curve.
-### Fixed
-- IPA name is fixed at CI/CD in Github Actions.
-- Trigger UI refresh at day change if it is open.
+## [1.0.0] - 2026-08-27
 
-## [1.0.0] - 2026-02-04
 ### Added
-- Initial release
+
+- Local-first web app/PWA porting the iOS habit model, contribution grids,
+  statistics, theme system, reminder settings, JSON import/export and
+  configurable day boundary.
+- Self-hosted sync authentication foundation with Fastify, SQLite, Kysely,
+  Argon2id-hashed sync codes and session management.

@@ -1,106 +1,133 @@
-# Tally - Habit Tracker App
+# Tally - Habit Tracker
 
 ## Project Overview
-iOS habit tracking app built with SwiftUI and SwiftData. Features GitHub-style contribution grids, smart reminders, and a dark purple theme.
+Tally is a local-first habit tracker with an installable web app (PWA), a self-hosted sync authentication server and a native iOS app. The repository follows the Hubblarr monorepo layout: the web PWA and Fastify server live at the repository root, and the SwiftUI app lives under `ios/`.
 
 ## Tech Stack
-- **Language:** Swift 5.9+
-- **UI:** SwiftUI
-- **Data:** SwiftData (Core Data wrapper)
-- **Notifications:** UserNotifications framework
-- **Min iOS:** 17.0+
-- **IDE:** Xcode 15.0+
+- **Web:** React 18, TypeScript, Vite, React Router, Dexie (IndexedDB), Recharts, vite-plugin-pwa, Vitest
+- **Server:** Fastify 5, TypeScript, SQLite (better-sqlite3), Kysely, Zod, Argon2id (`@node-rs/argon2`)
+- **iOS:** SwiftUI, SwiftData, Swift Charts, UserNotifications, Swift 5, iOS 17.0+, XcodeGen project
+- **Node:** 24+
 
 ## Project Structure
-```
-Tally/
-├── TallyApp.swift              # App entry point, ModelContainer setup
-├── Models/
-│   ├── Habit.swift             # Main habit model with computed properties
-│   └── HabitEntry.swift        # Daily completion entries
-├── Views/
-│   ├── MainTabView.swift       # Tab navigation (Habits, Stats, Settings)
-│   ├── HabitListView.swift     # Main list with TodaySection, QuickCompleteButton, HabitCardView
-│   ├── HabitDetailView.swift   # Full habit view with stats and grid
-│   ├── AddHabitView.swift      # Create new habit form
-│   ├── EditHabitView.swift     # Edit existing habit
-│   ├── StatisticsView.swift    # Charts, rankings, overall activity grid
-│   ├── SettingsView.swift      # App settings
-│   └── Components/
-│       └── ContributionGridView.swift  # GitHub-style contribution grid
-├── Services/
-│   ├── DateService.swift          # Day boundary logic (configurable day switch hour)
-│   └── NotificationService.swift  # Reminder scheduling (single & periodic)
-└── Theme/
-    └── AppTheme.swift          # Color palette (matte purple theme)
+```text
+.
+├── src/
+│   ├── web/                      React PWA
+│   │   ├── app/                  App shell and routing
+│   │   ├── components/           Shared form, grid, icon and stat components
+│   │   ├── features/habits/      Home, habit cards, detail workflow
+│   │   ├── features/statistics/  Dashboard analytics
+│   │   ├── features/settings/    Settings, import/export, reset, sync account UI
+│   │   ├── db/                   Dexie database
+│   │   ├── hooks/                Live data loading helpers
+│   │   ├── models/               Habit, entry, settings and sync types
+│   │   ├── services/             Habit logic, statistics, repository, reminders, sync auth
+│   │   ├── theme/                Design tokens and CSS
+│   │   └── utils/                Local-calendar date utilities
+│   └── server/
+│       ├── app.ts / index.ts     Fastify app and entry point
+│       ├── auth/                 Credentials, schemas, service, routes
+│       ├── config/               Environment loading
+│       ├── db/                   SQLite, Kysely schema, migration runner
+│       └── migrations/           SQL migrations
+├── tests/                        Web tests plus tests/server
+├── public/                       PWA assets and icons
+├── ios/                          Native iOS app, see ios/README.md
+│   ├── Tally/App/                App entry point and MainTabView
+│   ├── Tally/Core/               Models, services, app version
+│   ├── Tally/Design/             AppTheme and ContributionGridView
+│   ├── Tally/Features/           Habits, Statistics, Settings
+│   ├── Tally/Resources/          Assets.xcassets, Info.plist
+│   ├── TallyTests/               Swift Testing unit tests
+│   ├── TallyUITests/             XCUITest UI tests
+│   ├── Tally.xcodeproj/          Generated Xcode project (committed)
+│   ├── project.yml               XcodeGen project definition
+│   ├── Version.xcconfig          Marketing version and build number
+│   ├── altstore.json             AltStore/SideStore source
+│   ├── altstore/                 Source icon and screenshots
+│   └── scripts/                  Changelog and AltStore release helpers
+├── .github/workflows/            ci.yml (web/server) and ios-release.yml
+└── package.json, vite.config.ts, vitest.config.ts, tsconfig*.json, eslint.config.js
 ```
 
 ## Key Models
 
-### Habit
-- `id`, `name`, `icon`, `colorHex`, `createdAt`
-- **Frequency:** `HabitFrequency` enum (.daily, .weekly) + `targetPerWeek` (1-6)
-- **Reminders:** `reminderEnabled`, `reminderType` (.single, .periodic)
-  - Single: `reminderTime`
-  - Periodic: `periodicStartTime`, `periodicEndTime`, `periodicIntervalHours`
-- **Computed:** `currentStreak`, `longestStreak`, `completionRate`, `completionsThisWeek`, `weeklyProgress`
-- **Relationship:** `entries: [HabitEntry]` (cascade delete)
+### iOS (SwiftData)
+- `Habit`: `id`, `name`, `icon`, `colorHex`, `createdAt`, `frequency` (`HabitFrequency` `.daily`/`.weekly`), `targetPerWeek`, `dailyTarget`, `sortOrder`, reminder config (`reminderEnabled`, `reminderType` `.single`/`.periodic`, `reminderTime`, `reminderTimes`, periodic start/end/interval)
+- `HabitEntry`: `id`, `date`, `completed`, `count`, `habit` (cascade delete)
+- Computed on `Habit`: `currentStreak`, `longestStreak`, `completionRate`, `completionsThisWeek`, `weeklyProgress`, `totalCompletions`
 
-### HabitEntry
-- `id`, `date`, `completed`, `habit` (inverse relationship)
+### Web (IndexedDB via Dexie)
+- `Habit`: same fields as iOS with string dates and `sortOrder`; entries embedded when loaded through `getHabitsWithEntries()`
+- `HabitEntry`: `id`, `habitId`, `date`, `completed`, `count`
+- `AppSettings`: `selectedTheme`, `daySwitchHour`, `notificationsEnabled`
+- `DeviceProfile` and `SyncAccount`: local device id and session for the self-hosted sync server
 
 ## Key Features
-
-### 1. Contribution Grid
-- Dynamic width calculation using GeometryReader
-- Fills available space, calculates weeks to show
-- Tappable cells to toggle completion for past dates
-- Uses habit color for completed cells
-
-### 2. Frequency Types
-- **Daily:** Track every day, streaks count consecutive days
-- **Weekly:** Set target 1-6x per week, shows progress bar, streaks count consecutive weeks meeting goal
-
-### 3. Reminder Types
-- **Single:** One notification per day at set time
-- **Periodic:** Multiple notifications within time range (e.g., 8am-10pm every 2 hours)
-
-### 4. Theme
-- Dark purple matte color scheme defined in `AppTheme.swift`
-- Colors: `primaryPurple`, `darkPurple`, `mediumPurple`, `lightPurple`, `accentPurple`, `cardBackground`, `surfaceBackground`
+- **Contribution grid** — responsive GitHub-style grid with tappable past days, sharing the habit color
+- **Daily and weekly habits** — weekly targets 1–6x per week, multi-completion daily targets
+- **Reminders** — single daily or periodic interval notifications on iOS; configuration and permission requests on the web
+- **Statistics** — streaks, completion rates, weekly progress, behavior strength curve, rankings and overall activity
+- **Themes and day boundary** — five matte themes and a configurable day switch hour (0–6 AM)
+- **JSON export/import** — shared iOS/web export structure
+- **Sync auth server** — `src/server` provides register/login/logout/session endpoints with Argon2id sync-code hashes and hashed session tokens
 
 ## Common Patterns
 
-### SwiftData Binding
-Use `@Bindable var habit: Habit` (not `let`) in subviews to observe model changes and keep UI in sync.
+### Web / Server
+- Relative imports inside `src/web` and `src/server`; the web builds with Vite, the server bundles with tsup and runs with `npm start`.
+- Database access in the web app goes through Dexie in `src/web/db/database.ts`; mutations go through `src/web/services/repository.ts` and refresh via `useLiveData`/`refresh()`.
+- Date calculations use `src/web/utils/date.ts` and mirror the iOS day boundary rule: midnight day-marker dates are not shifted again.
+- Server code uses NodeNext-style `.js` import suffixes; migrations live in `src/server/migrations` and run through `runMigrations`.
+- Tests live in `tests/` (web) and `tests/server/` (server) and all run with `npm test`; server tests use in-memory SQLite, web repository tests use fake-indexeddb.
 
-### Saving Changes
-After modifying SwiftData models, call `try? modelContext.save()` to persist immediately.
-
-### Schema Migrations
-TallyApp.swift handles migration failures by deleting old store files and recreating. For production, implement proper versioned migrations.
+### iOS
+- Use `@Bindable var habit: Habit` (not `let`) in subviews to observe model changes and keep UI in sync.
+- After modifying SwiftData models, call `try? modelContext.save()` to persist immediately.
+- Use `DateService.shared` for all date calculations to respect the configured day boundary.
+- Regenerate the project after changing `ios/project.yml` or adding files: `cd ios && xcodegen generate`.
+- Version bumps update `ios/Version.xcconfig` and `ios/CHANGELOG.md` before tagging `ios-vX.Y.Z`.
 
 ## Build & Run
-```bash
-# Open in Xcode
-open Tally.xcodeproj
+Strictly follow these commands from the repository root.
 
-# Build: ⌘+B
-# Run: ⌘+R
+Web / server:
+```bash
+npm install
+npm run dev         # Vite PWA on :5173, sync API on :3000
+npm test
+npm run typecheck
+npm run lint
+npm run build       # dist/web and dist/server
+npm start
+```
+
+iOS:
+```bash
+cd ios
+xcodegen generate
+open Tally.xcodeproj
+xcodebuild test -project Tally.xcodeproj -scheme Tally \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:TallyTests
 ```
 
 ## Known Considerations
-1. **Notifications require permission** - App requests on first reminder setup
-2. **Notifications cleared on app open** - Badge reset, delivered notifications removed
-3. **Navigation bar** uses `.inline` display mode to prevent collapsing on scroll
-4. **Grid sizing** - Both ContributionGridView and OverallActivityGrid use GeometryReader for responsive width
-5. **Day boundary** - Configurable day switch hour (0-6 AM) in Settings. Use `DateService.shared` for all date calculations to respect this setting. Note: Midnight dates (hour=0, minute=0, second=0) are treated as "day markers" and won't be transformed again to avoid double-application bugs.
+1. **Notifications require permission** — the iOS app requests permission when reminders are configured; web notifications are capability-limited.
+2. **Notifications cleared on app open** — badge reset and delivered notifications removed.
+3. **Navigation bar** uses `.inline` display mode to prevent collapsing on scroll.
+4. **Grid sizing** — both `ContributionGridView` and the overall activity grid use `GeometryReader` for responsive width.
+5. **Day boundary** — configurable day switch hour (0–6 AM) in Settings. Use `DateService.shared` (iOS) or `src/web/utils/date.ts` (web).
+6. **Sync server is auth-only** — connecting a sync account does not yet sync habit data; web data remains in local IndexedDB and iOS data in local SwiftData.
+7. **Release tags** — web/server use `vX.Y.Z`; native iOS uses `ios-vX.Y.Z`. The AltStore source is `ios/altstore.json`.
+8. **Assets and paths** — iOS sources belong under `ios/Tally` by layer/feature; new files should be placed in the matching folder and added to the XcodeGen project with `xcodegen generate`.
 
 ## Future Improvements
 - [ ] Widget support for quick completion
 - [ ] iCloud sync
-- [ ] Data export (CSV/JSON)
+- [ ] Habit data sync between web/iOS and the self-hosted server
 - [ ] Habit categories/groups
 - [ ] Custom reminder sounds
 - [ ] Habit templates
 - [ ] Apple Watch companion app
+- [ ] Web push notifications from the self-hosted server
