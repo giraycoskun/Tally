@@ -23,6 +23,25 @@ export function entryIsCompleted(habit: HabitWithEntries, entry: HabitEntry): bo
   return habit.frequency === "Daily" ? count >= Math.max(habit.dailyTarget, 1) : count > 0;
 }
 
+export type HabitDayIndex = Map<string, HabitEntry>;
+
+export function indexEntriesByDay(entries: HabitEntry[]): HabitDayIndex {
+  const index: HabitDayIndex = new Map();
+  for (const entry of entries) {
+    const key = localDateKey(startOfLocalDay(new Date(entry.date)));
+    if (!index.has(key)) index.set(key, entry);
+  }
+  return index;
+}
+
+export function completionSummaryForDay(habit: HabitWithEntries, index: HabitDayIndex, dayKey: string) {
+  const entry = index.get(dayKey);
+  const count = entry ? normalizedCount(entry) : 0;
+  const completed = entry ? entryIsCompleted(habit, entry) : false;
+  const progress = habit.frequency === "Daily" ? Math.min(count / Math.max(habit.dailyTarget, 1), 1) : completed ? 1 : 0;
+  return { count, completed, progress };
+}
+
 function entryForDay(habit: HabitWithEntries, dayKey: string): HabitEntry | undefined {
   return habit.entries.find((entry) => localDateKey(startOfLocalDay(new Date(entry.date))) === dayKey);
 }

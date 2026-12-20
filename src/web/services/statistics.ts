@@ -1,10 +1,12 @@
 import type { HabitWithEntries } from "../models/habit";
-import { addDays, differenceInLocalDays, startOfEffectiveDay, startOfEffectiveWeek } from "../utils/date";
+import { addDays, differenceInLocalDays, startOfEffectiveDay, startOfEffectiveWeek, toStoredDay } from "../utils/date";
 import {
   completionCountOn,
   completionProgressOn,
   completionRate,
+  completionSummaryForDay,
   completionsBetween,
+  indexEntriesByDay,
   longestStreak,
   positiveWeeklyTarget,
   totalCompletions
@@ -95,15 +97,16 @@ export function contributionGridForHabit(habit: HabitWithEntries, weeks: number,
   const today = startOfEffectiveDay(now, daySwitchHour);
   const weekStart = startOfEffectiveWeek(today, 0);
   const startDate = addDays(weekStart, -(weeks - 1) * 7);
+  const dayIndex = indexEntriesByDay(habit.entries);
   return Array.from({ length: weeks }, (_, weekIndex) =>
-    Array.from({ length: 7 }, (_, dayIndex) => {
-      const date = addDays(startDate, weekIndex * 7 + dayIndex);
-      const progress = completionProgressOn(habit, date, daySwitchHour);
+    Array.from({ length: 7 }, (_, dayIndexInWeek) => {
+      const date = addDays(startDate, weekIndex * 7 + dayIndexInWeek);
+      const summary = completionSummaryForDay(habit, dayIndex, toStoredDay(date, daySwitchHour));
       return {
         date,
-        count: completionCountOn(habit, date, daySwitchHour),
-        progress,
-        completed: progress >= 1,
+        count: summary.count,
+        progress: summary.progress,
+        completed: summary.progress >= 1,
         future: date.getTime() > today.getTime(),
         today: date.getTime() === today.getTime()
       };
@@ -113,11 +116,16 @@ export function contributionGridForHabit(habit: HabitWithEntries, weeks: number,
 
 export function overallContributionGrid(habits: HabitWithEntries[], weeks: number, now: Date, daySwitchHour: number): ContributionCellData[][] {
   const today = startOfEffectiveDay(now, daySwitchHour);
+  const indexedHabits = habits.map((habit) => ({ habit, dayIndex: indexEntriesByDay(habit.entries) }));
   return Array.from({ length: weeks }, (_, weekOffset) =>
     Array.from({ length: 7 }, (_, dayOffset) => {
       const totalDaysBack = (weeks - 1 - weekOffset) * 7 + (6 - dayOffset);
       const date = addDays(today, -totalDaysBack);
-      const progress = habits.length ? habits.reduce((sum, habit) => sum + completionProgressOn(habit, date, daySwitchHour), 0) / habits.length : 0;
+      let progressSum = 0;
+      for (const { habit, dayIndex } of indexedHabits) {
+        progressSum += completionSummaryForDay(habit, dayIndex, toStoredDay(date, daySwitchHour)).progress;
+      }
+      const progress = indexedHabits.length ? progressSum / indexedHabits.length : 0;
       return { date, count: Math.round(progress * habits.length), progress, completed: progress >= 1, future: false, today: date.getTime() === today.getTime() };
     })
   );

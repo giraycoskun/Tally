@@ -113,6 +113,15 @@ describe("statistics", () => {
     expect(grid.flat().find((cell) => cell.date.getDate() === 5)?.completed).toBe(true);
   });
 
+  it("uses the first duplicate-day entry for grid counts", () => {
+    const h = habit([[day(2026, 2, 5), false, 1], [day(2026, 2, 5), true, 3]], { dailyTarget: 2 });
+    const grid = contributionGridForHabit(h, 1, day(2026, 2, 5), 0);
+    const cell = grid.flat().find((candidate) => candidate.date.getDate() === 5);
+    expect(cell?.count).toBe(1);
+    expect(cell?.progress).toBe(0.5);
+    expect(cell?.completed).toBe(false);
+  });
+
   it("summarizes app statistics from real entries", () => {
     const h = habit([[day(2026, 2, 5), true, 1]]);
     const stats = appStats([h], day(2026, 2, 5), 0);

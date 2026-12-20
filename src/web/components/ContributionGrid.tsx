@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { HabitWithEntries } from "../models/habit";
 import { contributionGridForHabit, overallContributionGrid } from "../services/statistics";
-import { completionsBetween } from "../services/habitLogic";
-import { addDays } from "../utils/date";
 
 function gridSizing(width: number, compact: boolean) {
   const gap = width < 380 ? 2 : 3;
@@ -63,7 +61,8 @@ export function ContributionGrid({
       style={{ "--cell-size": `${sizing.cellSize}px`, "--cell-gap": `${sizing.gap}px` } as React.CSSProperties}
     >
       {grid.map((week, weekIndex) => {
-        const weekGoalMet = habit?.frequency === "Weekly" && completionsBetween(habit, week[0].date, addDays(week[0].date, 6)) >= habit.targetPerWeek;
+        const weekCompletions = week.reduce((sum, cell) => sum + cell.count, 0);
+        const weekGoalMet = habit?.frequency === "Weekly" && habit.targetPerWeek > 0 && weekCompletions >= habit.targetPerWeek;
         return (
           <div className={weekGoalMet ? "contribution-week is-met" : "contribution-week"} key={weekIndex}>
             {week.map((cell) => {
