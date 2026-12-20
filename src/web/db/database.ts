@@ -44,8 +44,17 @@ export async function ensureSettings(): Promise<AppSettings> {
 export async function getHabitsWithEntries() {
   const habits = await db.habits.orderBy("sortOrder").toArray();
   const entries = await db.entries.toArray();
+  const entriesByHabit = new Map<string, HabitEntry[]>();
+  for (const entry of entries) {
+    const bucket = entriesByHabit.get(entry.habitId);
+    if (bucket) {
+      bucket.push(entry);
+    } else {
+      entriesByHabit.set(entry.habitId, [entry]);
+    }
+  }
   return habits.map((habit) => ({
     ...habit,
-    entries: entries.filter((entry) => entry.habitId === habit.id)
+    entries: entriesByHabit.get(habit.id) ?? []
   }));
 }
