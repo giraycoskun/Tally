@@ -18,7 +18,8 @@ const defaultRegistrationLimits: RegistrationLimits = {
 };
 
 function clientIp(request: FastifyRequest): string {
-  return request.ip || request.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim() || "unknown";
+  // Fastify's request.ip only honors X-Forwarded-For for configured trusted proxies.
+  return request.ip || "unknown";
 }
 
 function bearerToken(request: FastifyRequest): string | undefined {

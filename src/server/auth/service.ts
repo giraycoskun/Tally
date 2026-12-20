@@ -119,19 +119,23 @@ export async function registerUser(database: DatabaseHandle, body: RegisterBody,
   return { user: { id: user.id, username: user.username }, session, syncCode };
 }
 
-async function recentFailedAttempts(database: DatabaseHandle, normalizedUsername: string, ipAddress: string): Promise<number> {
-  const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+const LOGIN_ATTEMPT_WINDOW_MINUTES = 15;
+const MAX_FAILURES_PER_ACCOUNT_PER_SOURCE = 8;
+const MAX_FAILURES_PER_SOURCE = 20;
+
+async function recentFailedAttempts(database: DatabaseHandle, normalizedUsername: string, ipAddress: string): Promise<{ account: number; source: number }> {
+  const since = new Date(Date.now() - LOGIN_ATTEMPT_WINDOW_MINUTES * 60 * 1000).toISOString();
   const rows = await database.db
     .selectFrom("login_attempts")
-    .select("id")
-    .where((eb) =>
-      eb.or([
-        eb.and([eb("normalized_username", "=", normalizedUsername), eb("created_at", ">=", since), eb("succeeded", "=", 0)]),
-        eb.and([eb("ip_address", "=", ipAddress), eb("created_at", ">=", since), eb("succeeded", "=", 0)])
-      ])
-    )
+    .select(["normalized_username"])
+    .where("ip_address", "=", ipAddress)
+    .where("created_at", ">=", since)
+    .where("succeeded", "=", 0)
     .execute();
-  return rows.length;
+  return {
+    account: rows.filter((row) => row.normalized_username === normalizedUsername).length,
+    source: rows.length
+  };
 }
 
 async function recordAttempt(database: DatabaseHandle, normalizedUsername: string, ipAddress: string, succeeded: boolean) {
@@ -148,7 +152,8 @@ async function recordAttempt(database: DatabaseHandle, normalizedUsername: strin
 }
 
 export async function loginUser(database: DatabaseHandle, body: LoginBody, sessionDays: number, ipAddress: string): Promise<AuthResult> {
-  if ((await recentFailedAttempts(database, body.username, ipAddress)) >= 8) {
+  const failures = await recentFailedAttempts(database, body.username, ipAddress);
+  if (failures.account >= MAX_FAILURES_PER_ACCOUNT_PER_SOURCE || failures.source >= MAX_FAILURES_PER_SOURCE) {
     throw new AuthError("Too many login attempts.", 429, "rate_limited");
   }
 

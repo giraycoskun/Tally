@@ -6,10 +6,12 @@ import { closeDatabase, openDatabase } from "./db/sqlite.js";
 const env = loadEnv();
 const database = openDatabase(env.DATABASE_PATH);
 const migrations = runMigrations(database);
+const trustProxy = env.TRUST_PROXY.split(",").map((entry) => entry.trim()).filter(Boolean);
 const app = buildServer({
   database,
   sessionDays: env.SESSION_DAYS,
   allowRegistration: env.ALLOW_REGISTRATION,
+  trustProxy: trustProxy.length ? trustProxy : false,
   logger: {
     level: env.LOG_LEVEL
   }

@@ -14,11 +14,13 @@ export interface BuildServerOptions {
   logger?: boolean | object;
   allowRegistration?: boolean;
   registrationLimits?: Partial<RegistrationLimits>;
+  trustProxy?: boolean | string | string[];
 }
 
 export function buildServer(options: BuildServerOptions): FastifyInstance {
   const app = Fastify({
-    logger: options.logger ?? true
+    logger: options.logger ?? true,
+    trustProxy: options.trustProxy ?? false
   });
 
   app.get("/api/health", async () => {

@@ -187,4 +187,84 @@ describe("auth", () => {
     });
     expect(afterLogout.statusCode).toBe(401);
   });
+
+  it("does not let failed attempts from one source lock out another source", async () => {
+    const deviceId = "11111111-1111-4111-8111-111111111111";
+    const registered = (await app.inject({
+      method: "POST",
+      url: "/api/auth/register",
+      payload: { username: "Victim", deviceId }
+    })).json();
+    const wrongCode = `${registered.syncCode.slice(0, -1)}${registered.syncCode.endsWith("A") ? "B" : "A"}`;
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const failed = await app.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        remoteAddress: "203.0.113.10",
+        payload: { username: "victim", syncCode: wrongCode, deviceId }
+      });
+      expect(failed.statusCode).toBe(401);
+    }
+
+    const blockedAttacker = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      remoteAddress: "203.0.113.10",
+      payload: { username: "victim", syncCode: registered.syncCode, deviceId }
+    });
+    expect(blockedAttacker.statusCode).toBe(429);
+
+    const victimLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      remoteAddress: "203.0.113.11",
+      payload: { username: "victim", syncCode: registered.syncCode, deviceId }
+    });
+    expect(victimLogin.statusCode).toBe(200);
+  });
+
+  it("ignores X-Forwarded-For unless the proxy is explicitly trusted", async () => {
+    const deviceId = "11111111-1111-4111-8111-111111111111";
+    const registered = (await app.inject({
+      method: "POST",
+      url: "/api/auth/register",
+      payload: { username: "proxyuser", deviceId }
+    })).json();
+    const wrongCode = `${registered.syncCode.slice(0, -1)}${registered.syncCode.endsWith("A") ? "B" : "A"}`;
+    const payload = { username: "proxyuser", syncCode: wrongCode, deviceId };
+
+    await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      remoteAddress: "127.0.0.1",
+      headers: { "x-forwarded-for": "198.51.100.7" },
+      payload
+    });
+    const untrustedRows = await database.db
+      .selectFrom("login_attempts")
+      .selectAll()
+      .where("normalized_username", "=", "proxyuser")
+      .execute();
+    expect(untrustedRows.map((row) => row.ip_address)).toEqual(["127.0.0.1"]);
+
+    const trustedApp = buildServer({ database, logger: false, trustProxy: ["127.0.0.1"] });
+    try {
+      await trustedApp.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        remoteAddress: "127.0.0.1",
+        headers: { "x-forwarded-for": "198.51.100.7" },
+        payload
+      });
+      const trustedRows = await database.db
+        .selectFrom("login_attempts")
+        .selectAll()
+        .where("normalized_username", "=", "proxyuser")
+        .execute();
+      expect(trustedRows.map((row) => row.ip_address).sort()).toEqual(["127.0.0.1", "198.51.100.7"]);
+    } finally {
+      await trustedApp.close();
+    }
+  });
 });
