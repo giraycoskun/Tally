@@ -332,6 +332,7 @@ struct SettingsView: View {
             } label: {
                 Label("Reset All Data", systemImage: "trash")
             }
+            .accessibilityIdentifier("resetAllDataButton")
         }
     }
 }

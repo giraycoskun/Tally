@@ -5,6 +5,7 @@
 //  Created by Giray Coskun on 3.02.2026.
 //
 
+import Foundation
 import SwiftUI
 import SwiftData
 import UserNotifications
@@ -17,7 +18,8 @@ struct TallyApp: App {
             Habit.self,
             HabitEntry.self,
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        let isUITesting = ProcessInfo.processInfo.arguments.contains("--uitesting")
+        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: isUITesting)
 
         do {
             return try ModelContainer(

@@ -69,6 +69,8 @@ struct HabitDetailView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityLabel("Habit Actions")
+                .accessibilityIdentifier("habitActionsButton")
             }
         }
         .sheet(isPresented: $showingEditSheet) {

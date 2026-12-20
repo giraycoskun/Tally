@@ -105,6 +105,7 @@ struct MainTabView: View {
 
     private func seedSampleDataIfNeeded() {
 #if DEBUG
+        guard !ProcessInfo.processInfo.arguments.contains("--uitesting") else { return }
         let defaults = UserDefaults.standard
         let seedKey = "seededSampleData_v1"
         guard !defaults.bool(forKey: seedKey) else { return }

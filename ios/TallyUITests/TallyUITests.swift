@@ -20,6 +20,45 @@ final class TallyUITests: XCTestCase {
         app = nil
     }
     
+    // MARK: - Helpers
+    
+    @MainActor
+    private func openAddHabitForm() {
+        let addButton = app.buttons["addHabitButton"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 2), "Add Habit button should exist")
+        addButton.tap()
+        XCTAssertTrue(app.navigationBars["New Habit"].waitForExistence(timeout: 2), "New Habit form should open")
+    }
+    
+    @MainActor
+    private func scrollToElement(_ element: XCUIElement, maxSwipes: Int = 8) {
+        var swipes = 0
+        while !(element.exists && element.isHittable) && swipes < maxSwipes {
+            app.swipeUp()
+            swipes += 1
+        }
+    }
+    
+    @MainActor
+    private func openResetConfirmation() {
+        app.tabBars.buttons["Settings"].tap()
+        let resetButton = app.buttons["resetAllDataButton"]
+        scrollToElement(resetButton)
+        XCTAssertTrue(resetButton.exists, "Reset All Data button should be reachable after scrolling")
+        resetButton.tap()
+        XCTAssertTrue(app.alerts["Reset All Data?"].waitForExistence(timeout: 2))
+    }
+    
+    @MainActor
+    private func openHabitDetail(named name: String) {
+        let habitCard = app.buttons["habitCard-\(name)"]
+        XCTAssertTrue(habitCard.waitForExistence(timeout: 2), "Habit card for \(name) should exist")
+        let title = habitCard.staticTexts[name]
+        XCTAssertTrue(title.waitForExistence(timeout: 2), "Habit card title for \(name) should exist")
+        title.tap()
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 2), "\(name) detail should open")
+    }
+    
     // MARK: - Tab Navigation Tests
     
     @MainActor
@@ -45,55 +84,41 @@ final class TallyUITests: XCTestCase {
     func testNavigateBackToHabitsTab() throws {
         app.tabBars.buttons["Settings"].tap()
         app.tabBars.buttons["Habits"].tap()
-        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["Tally"].waitForExistence(timeout: 2))
     }
     
     // MARK: - Add Habit Tests
     
     @MainActor
     func testAddHabitButtonExists() throws {
-        XCTAssertTrue(app.navigationBars.buttons["plus"].exists || 
-                      app.buttons["Add Habit"].exists ||
-                      app.navigationBars.buttons["Add"].exists)
+        XCTAssertTrue(app.buttons["addHabitButton"].waitForExistence(timeout: 2))
     }
     
     @MainActor
     func testAddHabitFormOpens() throws {
-        // Find and tap the add button
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        } else if app.buttons["Add Habit"].exists {
-            app.buttons["Add Habit"].tap()
-        }
+        openAddHabitForm()
         
         // Verify form appears
-        XCTAssertTrue(app.navigationBars["New Habit"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.textFields["Habit name"].exists)
     }
     
     @MainActor
     func testAddHabitFormHasCancelButton() throws {
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 2))
     }
     
     @MainActor
     func testAddHabitFormHasSaveButton() throws {
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 2))
     }
     
     @MainActor
     func testAddHabitSaveDisabledWhenEmpty() throws {
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         let saveButton = app.buttons["Save"]
         XCTAssertTrue(saveButton.waitForExistence(timeout: 2))
@@ -102,9 +127,7 @@ final class TallyUITests: XCTestCase {
     
     @MainActor
     func testAddHabitSaveEnabledAfterTypingName() throws {
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         let textField = app.textFields["Habit name"]
         XCTAssertTrue(textField.waitForExistence(timeout: 2))
@@ -116,21 +139,17 @@ final class TallyUITests: XCTestCase {
     
     @MainActor
     func testAddHabitCancelDismissesForm() throws {
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         XCTAssertTrue(app.navigationBars["New Habit"].waitForExistence(timeout: 2))
         app.buttons["Cancel"].tap()
         
-        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["Tally"].waitForExistence(timeout: 2))
     }
     
     @MainActor
     func testCreateNewHabit() throws {
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         let textField = app.textFields["Habit name"]
         XCTAssertTrue(textField.waitForExistence(timeout: 2))
@@ -140,7 +159,7 @@ final class TallyUITests: XCTestCase {
         app.buttons["Save"].tap()
         
         // Verify we're back on habits list
-        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["Tally"].waitForExistence(timeout: 2))
         
         // Verify habit appears in list
         XCTAssertTrue(app.staticTexts["UI Test Habit"].waitForExistence(timeout: 2))
@@ -148,9 +167,7 @@ final class TallyUITests: XCTestCase {
     
     @MainActor
     func testAddHabitFrequencyPicker() throws {
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         XCTAssertTrue(app.buttons["Daily"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.buttons["Weekly"].exists)
@@ -158,11 +175,10 @@ final class TallyUITests: XCTestCase {
     
     @MainActor
     func testAddHabitReminderToggle() throws {
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         let toggle = app.switches["Enable Reminders"]
+        scrollToElement(toggle)
         XCTAssertTrue(toggle.waitForExistence(timeout: 2))
     }
     
@@ -208,25 +224,22 @@ final class TallyUITests: XCTestCase {
     @MainActor
     func testSettingsShowsResetButton() throws {
         app.tabBars.buttons["Settings"].tap()
-        XCTAssertTrue(app.buttons["Reset All Data"].waitForExistence(timeout: 2))
+        let resetButton = app.buttons["resetAllDataButton"]
+        scrollToElement(resetButton)
+        XCTAssertTrue(resetButton.waitForExistence(timeout: 2))
     }
     
     @MainActor
     func testSettingsResetShowsConfirmation() throws {
-        app.tabBars.buttons["Settings"].tap()
-        app.buttons["Reset All Data"].tap()
+        openResetConfirmation()
         
-        XCTAssertTrue(app.alerts["Reset All Data?"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.alerts.buttons["Cancel"].exists)
         XCTAssertTrue(app.alerts.buttons["Reset"].exists)
     }
     
     @MainActor
     func testSettingsResetCancelDismissesAlert() throws {
-        app.tabBars.buttons["Settings"].tap()
-        app.buttons["Reset All Data"].tap()
-        
-        XCTAssertTrue(app.alerts["Reset All Data?"].waitForExistence(timeout: 2))
+        openResetConfirmation()
         app.alerts.buttons["Cancel"].tap()
         
         XCTAssertFalse(app.alerts["Reset All Data?"].exists)
@@ -251,9 +264,7 @@ final class TallyUITests: XCTestCase {
     @MainActor
     func testTapHabitOpensDetail() throws {
         // First create a habit
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         let textField = app.textFields["Habit name"]
         XCTAssertTrue(textField.waitForExistence(timeout: 2))
@@ -262,11 +273,8 @@ final class TallyUITests: XCTestCase {
         app.buttons["Save"].tap()
         
         // Now tap on the habit to open detail
-        XCTAssertTrue(app.staticTexts["Detail Test Habit"].waitForExistence(timeout: 2))
-        app.staticTexts["Detail Test Habit"].tap()
-        
-        // Verify detail view opens
-        XCTAssertTrue(app.navigationBars["Detail Test Habit"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["Tally"].waitForExistence(timeout: 2))
+        openHabitDetail(named: "Detail Test Habit")
     }
     
     // MARK: - Edit Habit Tests
@@ -274,9 +282,7 @@ final class TallyUITests: XCTestCase {
     @MainActor
     func testEditHabitFormOpens() throws {
         // First create a habit
-        if app.navigationBars.buttons["plus"].exists {
-            app.navigationBars.buttons["plus"].tap()
-        }
+        openAddHabitForm()
         
         let textField = app.textFields["Habit name"]
         XCTAssertTrue(textField.waitForExistence(timeout: 2))
@@ -285,15 +291,16 @@ final class TallyUITests: XCTestCase {
         app.buttons["Save"].tap()
         
         // Open habit detail
-        XCTAssertTrue(app.staticTexts["Edit Test Habit"].waitForExistence(timeout: 2))
-        app.staticTexts["Edit Test Habit"].tap()
+        XCTAssertTrue(app.navigationBars["Tally"].waitForExistence(timeout: 2))
+        openHabitDetail(named: "Edit Test Habit")
         
-        // Tap edit button
-        if app.navigationBars.buttons["pencil"].exists {
-            app.navigationBars.buttons["pencil"].tap()
-        } else if app.buttons["Edit"].exists {
-            app.buttons["Edit"].tap()
-        }
+        // Open the actions menu and choose Edit
+        let actionsButton = app.buttons["habitActionsButton"]
+        XCTAssertTrue(actionsButton.waitForExistence(timeout: 2))
+        actionsButton.tap()
+        let editButton = app.buttons["Edit"]
+        XCTAssertTrue(editButton.waitForExistence(timeout: 2))
+        editButton.tap()
         
         // Verify edit form opens
         XCTAssertTrue(app.navigationBars["Edit Habit"].waitForExistence(timeout: 2))

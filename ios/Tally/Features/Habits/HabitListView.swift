@@ -48,6 +48,8 @@ struct HabitListView: View {
                             .font(.title2)
                             .foregroundColor(currentTheme.accentColor)
                     }
+                    .accessibilityLabel("Add Habit")
+                    .accessibilityIdentifier("addHabitButton")
                 }
             }
             .sheet(isPresented: $showingAddHabit) {
@@ -76,6 +78,7 @@ struct HabitListView: View {
                         HabitCardView(habit: habit)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("habitCard-\(habit.name)")
                     .onDrag {
                         draggedHabit = habit
                         return NSItemProvider(object: habit.id.uuidString as NSString)
