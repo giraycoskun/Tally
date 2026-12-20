@@ -21,6 +21,17 @@ export function formatSyncCode(code: string): string {
   return code.trim().toUpperCase();
 }
 
+export class SyncAuthError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string
+  ) {
+    super(message);
+    this.name = "SyncAuthError";
+  }
+}
+
 export async function ensureDeviceProfile(): Promise<DeviceProfile> {
   const existing = await db.devices.get("device");
   if (existing) return existing;
@@ -47,19 +58,20 @@ async function authFetch(path: string, init: RequestInit, token?: string) {
       }
     });
   } catch {
-    throw new Error("Sync server is unreachable. Start the Tally server and try again.");
+    throw new SyncAuthError("Sync server is unreachable. Start the Tally server and try again.", 0, "network");
   }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(
-      body.error === "username_unavailable"
+    const code = typeof body.error === "string" ? body.error : undefined;
+    const message =
+      code === "username_unavailable"
         ? "Username is unavailable."
-        : body.error === "rate_limited"
+        : code === "rate_limited"
           ? "Too many login attempts. Try again later."
-          : body.error === "registration_disabled"
+          : code === "registration_disabled"
             ? "Registration is disabled on this server."
-            : "Authentication failed."
-    );
+            : "Authentication failed.";
+    throw new SyncAuthError(message, response.status, code);
   }
   return body;
 }
@@ -97,10 +109,18 @@ export async function connectSyncAccount(username: string, syncCode: string): Pr
   return saveAccount(result);
 }
 
-export async function disconnectSyncAccount() {
+export async function disconnectSyncAccount(options: { forceLocal?: boolean } = {}) {
   const account = await db.syncAccount.get("sync");
-  if (account) {
-    await authFetch("/api/auth/logout", { method: "POST", body: "{}" }, account.sessionToken).catch(() => undefined);
+  if (!account) return;
+  try {
+    await authFetch("/api/auth/logout", { method: "POST", body: "{}" }, account.sessionToken);
+  } catch (error) {
+    const sessionAlreadyInvalid = error instanceof SyncAuthError && error.status === 401;
+    if (!sessionAlreadyInvalid && !options.forceLocal) {
+      throw new Error(
+        "Could not revoke this session on the sync server. Check the server connection and try again, or disconnect locally anyway."
+      );
+    }
   }
   await db.syncAccount.delete("sync");
 }

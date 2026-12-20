@@ -14,6 +14,7 @@ export function SettingsView({ habits, settings, syncAccount, refresh }: { habit
   const [syncMode, setSyncMode] = useState<"create" | "connect" | null>(null);
   const [syncCode, setSyncCode] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [disconnectError, setDisconnectError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const totalEntries = habits.reduce((sum, habit) => sum + habit.entries.length, 0);
@@ -137,7 +138,7 @@ export function SettingsView({ habits, settings, syncAccount, refresh }: { habit
                     {!session.revoked_at ? (
                       <button type="button" className="text-button" onClick={async () => {
                         await revokeSession(syncAccount, session.id);
-                        if (session.id === currentSessionId) await disconnectSyncAccount();
+                        if (session.id === currentSessionId) await disconnectSyncAccount({ forceLocal: true });
                         refresh();
                       }}>Revoke</button>
                     ) : <small>Revoked</small>}
@@ -145,7 +146,28 @@ export function SettingsView({ habits, settings, syncAccount, refresh }: { habit
                 ))}
               </div>
             ) : null}
-            <button type="button" className="row-button" onClick={async () => { await disconnectSyncAccount(); refresh(); }}><LogOut size={18} /> Disconnect This Device</button>
+            <button type="button" className="row-button" onClick={async () => {
+              setDisconnectError(null);
+              try {
+                await disconnectSyncAccount();
+                refresh();
+              } catch (error) {
+                setDisconnectError(error instanceof Error ? error.message : "Could not disconnect this device.");
+              }
+            }}><LogOut size={18} /> Disconnect This Device</button>
+            {disconnectError ? (
+              <div className="sync-stack" role="alert">
+                <p className="form-error">{disconnectError}</p>
+                <div className="button-row">
+                  <button type="button" className="secondary-button" onClick={() => setDisconnectError(null)}>Cancel</button>
+                  <button type="button" className="danger-button" onClick={async () => {
+                    await disconnectSyncAccount({ forceLocal: true });
+                    setDisconnectError(null);
+                    refresh();
+                  }}>Disconnect Locally Anyway</button>
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : (
           <div className="sync-stack">
