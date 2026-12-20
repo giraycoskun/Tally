@@ -486,6 +486,21 @@ struct HabitDateBoundaryTests {
         #expect(habit.completionRate(at: createDate(year: 2026, month: 2, day: 5, hour: 2)) == 100)
         #expect(habit.completionRate(at: createDate(year: 2026, month: 2, day: 5, hour: 4)) == 50)
     }
+
+    @Test func weeklyHabitWithZeroTargetDoesNotHang() throws {
+        let container = try createTestContainer()
+        let context = container.mainContext
+
+        setDaySwitchHour(0)
+        let habit = Habit(name: "Invalid Target", frequency: .weekly, targetPerWeek: 0)
+        context.insert(habit)
+        habit.toggleCompletion(for: Date(), context: context)
+
+        #expect(habit.currentStreak == 0)
+        #expect(habit.longestStreak == 0)
+        #expect(habit.weeklyProgress == 0)
+        #expect(!habit.isWeeklyGoalMet)
+    }
     
     @Test func boundaryChangePreservesExistingHistory() throws {
         let container = try createTestContainer()

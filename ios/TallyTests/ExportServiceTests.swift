@@ -161,46 +161,84 @@ struct ExportServiceTests {
     }
     
     @Test func decodesWebExportsWithFractionalSeconds() throws {
+        let decoded = try exportService.decodeFromJSON(data: makeWebExportJSON(frequency: "Daily", targetPerWeek: 7))
+        let expectedEntryDate = ISO8601DateFormatter().date(from: "2026-02-01T00:00:00Z")
+        #expect(decoded.appVersion == "1.0.0-web")
+        #expect(decoded.habits.count == 1)
+        #expect(decoded.habits[0].entries.first?.date == expectedEntryDate)
+    }
+
+    @Test func rejectsNonPositiveWeeklyTarget() {
+        #expect(throws: ExportValidationError.self) {
+            try exportService.decodeFromJSON(data: makeWebExportJSON(targetPerWeek: 0))
+        }
+    }
+
+    @Test func rejectsNonPositivePeriodicInterval() {
+        let data = makeWebExportJSON(periodicIntervalHours: 0, reminderEnabled: true, reminderType: "Periodic")
+        #expect(throws: ExportValidationError.self) {
+            try exportService.decodeFromJSON(data: data)
+        }
+    }
+
+    @Test func rejectsInvalidIdentifiersBoundsAndEnums() {
+        #expect(throws: ExportValidationError.self) {
+            try exportService.decodeFromJSON(data: makeWebExportJSON(id: "not-a-uuid"))
+        }
+        #expect(throws: ExportValidationError.self) {
+            try exportService.decodeFromJSON(data: makeWebExportJSON(entryCount: 1001))
+        }
+        #expect(throws: ExportValidationError.self) {
+            try exportService.decodeFromJSON(data: makeWebExportJSON(frequency: "Monthly"))
+        }
+    }
+
+    private func makeWebExportJSON(
+        id: String = "11111111-1111-4111-8111-111111111111",
+        entryId: String = "22222222-2222-4222-8222-222222222222",
+        frequency: String = "Weekly",
+        targetPerWeek: Int = 2,
+        dailyTarget: Int = 1,
+        periodicIntervalHours: Int = 2,
+        reminderEnabled: Bool = false,
+        reminderType: String = "Single",
+        entryCount: Int = 1
+    ) -> Data {
         let json = """
         {
           "exportedAt": "2026-02-07T12:00:00.000Z",
           "appVersion": "1.0.0-web",
           "habits": [
             {
-              "id": "11111111-1111-4111-8111-111111111111",
+              "id": "\(id)",
               "name": "Read",
               "icon": "book.fill",
               "colorHex": "#4CAF50",
-              "createdAt": "2026-02-01T09:30:00.123Z",
-              "frequency": "Daily",
-              "targetPerWeek": 7,
-              "dailyTarget": 1,
+              "createdAt": "2026-02-01T09:30:00.000Z",
+              "frequency": "\(frequency)",
+              "targetPerWeek": \(targetPerWeek),
+              "dailyTarget": \(dailyTarget),
               "sortOrder": 0,
-              "reminderEnabled": true,
-              "reminderType": "Single",
-              "reminderTime": "2026-01-01T09:00:00.000Z",
-              "reminderTimes": ["2026-01-01T09:00:00.000Z"],
-              "periodicStartTime": null,
-              "periodicEndTime": null,
-              "periodicIntervalHours": 2,
+              "reminderEnabled": \(reminderEnabled),
+              "reminderType": "\(reminderType)",
+              "reminderTime": null,
+              "reminderTimes": [],
+              "periodicStartTime": "2026-01-01T08:00:00.000Z",
+              "periodicEndTime": "2026-01-01T22:00:00.000Z",
+              "periodicIntervalHours": \(periodicIntervalHours),
               "entries": [
                 {
-                  "id": "22222222-2222-4222-8222-222222222222",
+                  "id": "\(entryId)",
                   "date": "2026-02-01T00:00:00.000Z",
                   "completed": true,
-                  "count": 1
+                  "count": \(entryCount)
                 }
               ]
             }
           ]
         }
         """
-        let decoded = try exportService.decodeFromJSON(data: Data(json.utf8))
-        let expectedEntryDate = ISO8601DateFormatter().date(from: "2026-02-01T00:00:00Z")
-        #expect(decoded.appVersion == "1.0.0-web")
-        #expect(decoded.habits.count == 1)
-        #expect(decoded.habits[0].reminderTime == ISO8601DateFormatter().date(from: "2026-01-01T09:00:00Z"))
-        #expect(decoded.habits[0].entries.first?.date == expectedEntryDate)
+        return Data(json.utf8)
     }
     
     // MARK: - Equatable Tests

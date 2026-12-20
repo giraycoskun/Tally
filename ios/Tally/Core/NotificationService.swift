@@ -87,12 +87,13 @@ class NotificationService {
         let startHour = calendar.component(.hour, from: startTime)
         let startMinute = calendar.component(.minute, from: startTime)
         let endHour = calendar.component(.hour, from: endTime)
-        let interval = habit.periodicIntervalHours
+        let reminderHours = Self.periodicReminderHours(
+            startHour: startHour,
+            endHour: endHour,
+            intervalHours: habit.periodicIntervalHours
+        )
         
-        var currentHour = startHour
-        var reminderIndex = 0
-        
-        while currentHour <= endHour {
+        for (reminderIndex, currentHour) in reminderHours.enumerated() {
             let content = UNMutableNotificationContent()
             content.title = "Reminder: \(habit.name)"
             content.body = getPeriodicMessage(for: habit, isFirst: reminderIndex == 0)
@@ -116,10 +117,19 @@ class NotificationService {
                     print("Failed to schedule periodic notification: \(error)")
                 }
             }
-            
-            currentHour += interval
-            reminderIndex += 1
         }
+    }
+
+    static func periodicReminderHours(startHour: Int, endHour: Int, intervalHours: Int) -> [Int] {
+        guard startHour <= endHour else { return [] }
+        let interval = max(intervalHours, 1)
+        var hours: [Int] = []
+        var currentHour = startHour
+        while currentHour <= endHour {
+            hours.append(currentHour)
+            currentHour += interval
+        }
+        return hours
     }
     
     func cancelReminder(for habit: Habit) {

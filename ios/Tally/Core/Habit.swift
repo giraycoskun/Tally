@@ -174,12 +174,13 @@ final class Habit {
     
     // Check if weekly goal is met
     var isWeeklyGoalMet: Bool {
-        completionsThisWeek >= targetPerWeek
+        targetPerWeek > 0 && completionsThisWeek >= targetPerWeek
     }
     
     // Progress towards weekly goal (0.0 to 1.0)
     var weeklyProgress: Double {
-        min(Double(completionsThisWeek) / Double(targetPerWeek), 1.0)
+        guard targetPerWeek > 0 else { return 0 }
+        return min(Double(completionsThisWeek) / Double(targetPerWeek), 1.0)
     }
     
     var currentStreak: Int {
@@ -206,6 +207,7 @@ final class Habit {
             return streak
         } else {
             // For weekly habits, count consecutive weeks where goal was met
+            guard targetPerWeek > 0 else { return 0 }
             var streak = 0
             var weekStart = dateService.startOfEffectiveWeek(for: DateService.now())
             
@@ -257,6 +259,7 @@ final class Habit {
             return longest
         } else {
             // For weekly, find longest streak of weeks meeting goal
+            guard targetPerWeek > 0 else { return 0 }
             guard !entries.isEmpty else { return 0 }
             
             let sortedDates = entries.filter { isEntryCompleted($0) }.map { $0.date }.sorted()

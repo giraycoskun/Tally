@@ -5,6 +5,12 @@
 
 import Foundation
 
+struct ExportValidationError: LocalizedError {
+    let message: String
+
+    var errorDescription: String? { message }
+}
+
 struct ExportableHabitEntry: Codable, Equatable {
     let id: String
     let date: Date
@@ -199,7 +205,99 @@ class ExportService {
                 debugDescription: "Invalid ISO-8601 date: \(value)"
             )
         }
-        return try decoder.decode(ExportData.self, from: data)
+        let decoded = try decoder.decode(ExportData.self, from: data)
+        try validate(decoded)
+        return decoded
+    }
+
+    private func validate(_ exportData: ExportData) throws {
+        guard validDate(exportData.exportedAt) else {
+            throw ExportValidationError(message: "The export date is invalid.")
+        }
+        guard exportData.habits.count <= 1000 else {
+            throw ExportValidationError(message: "The export contains too many habits.")
+        }
+
+        var habitIds = Set<UUID>()
+        for (index, habit) in exportData.habits.enumerated() {
+            let label = "Habit \(index + 1)"
+            guard let habitId = UUID(uuidString: habit.id), habitIds.insert(habitId).inserted else {
+                throw ExportValidationError(message: "\(label) has an invalid or duplicate identifier.")
+            }
+            let name = habit.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty, name.count <= 200 else {
+                throw ExportValidationError(message: "\(label) has an invalid name.")
+            }
+            guard !habit.icon.isEmpty, habit.icon.count <= 100 else {
+                throw ExportValidationError(message: "\(label) has an invalid icon.")
+            }
+            guard habit.colorHex.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil else {
+                throw ExportValidationError(message: "\(label) has an invalid color.")
+            }
+            guard validDate(habit.createdAt) else {
+                throw ExportValidationError(message: "\(label) has an invalid creation date.")
+            }
+            guard HabitFrequency(rawValue: habit.frequency) != nil else {
+                throw ExportValidationError(message: "\(label) has an invalid frequency.")
+            }
+            guard ReminderType(rawValue: habit.reminderType) != nil else {
+                throw ExportValidationError(message: "\(label) has an invalid reminder type.")
+            }
+            guard (1...7).contains(habit.targetPerWeek) else {
+                throw ExportValidationError(message: "\(label) has an invalid weekly target.")
+            }
+            guard (1...24).contains(habit.dailyTarget) else {
+                throw ExportValidationError(message: "\(label) has an invalid daily target.")
+            }
+            guard (0...1_000_000).contains(habit.sortOrder) else {
+                throw ExportValidationError(message: "\(label) has an invalid sort order.")
+            }
+            guard (1...24).contains(habit.periodicIntervalHours) else {
+                throw ExportValidationError(message: "\(label) has an invalid reminder interval.")
+            }
+            guard habit.reminderTimes.count <= 64 else {
+                throw ExportValidationError(message: "\(label) has too many reminder times.")
+            }
+            if let reminderTime = habit.reminderTime, !validDate(reminderTime) {
+                throw ExportValidationError(message: "\(label) has an invalid reminder time.")
+            }
+            guard habit.reminderTimes.allSatisfy(validDate) else {
+                throw ExportValidationError(message: "\(label) has an invalid reminder time.")
+            }
+            if habit.reminderEnabled, ReminderType(rawValue: habit.reminderType) == .periodic {
+                guard let start = habit.periodicStartTime, let end = habit.periodicEndTime, validDate(start), validDate(end) else {
+                    throw ExportValidationError(message: "\(label) is missing valid periodic reminder times.")
+                }
+            } else {
+                if let start = habit.periodicStartTime, !validDate(start) {
+                    throw ExportValidationError(message: "\(label) has an invalid periodic start time.")
+                }
+                if let end = habit.periodicEndTime, !validDate(end) {
+                    throw ExportValidationError(message: "\(label) has an invalid periodic end time.")
+                }
+            }
+            guard habit.entries.count <= 50_000 else {
+                throw ExportValidationError(message: "\(label) has too many entries.")
+            }
+
+            var entryIds = Set<UUID>()
+            for entry in habit.entries {
+                guard let entryId = UUID(uuidString: entry.id), entryIds.insert(entryId).inserted else {
+                    throw ExportValidationError(message: "\(label) has an entry with an invalid or duplicate identifier.")
+                }
+                guard validDate(entry.date) else {
+                    throw ExportValidationError(message: "\(label) has an entry with an invalid date.")
+                }
+                guard (0...1000).contains(entry.count) else {
+                    throw ExportValidationError(message: "\(label) has an entry with an invalid count.")
+                }
+            }
+        }
+    }
+
+    private func validDate(_ date: Date) -> Bool {
+        let timestamp = date.timeIntervalSince1970
+        return timestamp.isFinite && abs(timestamp) <= 253_402_300_800
     }
     
     func exportToJSON(habits: [Habit]) throws -> Data {
