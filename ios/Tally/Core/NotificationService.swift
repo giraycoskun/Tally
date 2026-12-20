@@ -30,6 +30,18 @@ class NotificationService {
         }
     }
     
+    struct PlannedReminder: Equatable {
+        enum Kind: Equatable {
+            case single
+            case periodic(isFirst: Bool)
+        }
+
+        let identifier: String
+        let dateComponents: DateComponents
+        let repeats: Bool
+        let kind: Kind
+    }
+
     func scheduleReminder(for habit: Habit) {
         guard Self.isRemindersEnabled else {
             cancelReminder(for: habit)
@@ -39,14 +51,26 @@ class NotificationService {
         
         cancelReminder(for: habit)
 
-        if habit.isCompletedOn(date: DateService.now()) {
-            return
-        }
-        
-        if habit.reminderType == .periodic {
-            schedulePeriodicReminders(for: habit)
-        } else {
-            scheduleSingleReminders(for: habit)
+        for planned in Self.plannedReminders(for: habit, now: DateService.now()) {
+            let content = UNMutableNotificationContent()
+            switch planned.kind {
+            case .single:
+                content.title = "Time for \(habit.name)"
+                content.body = getSmartMessage(for: habit)
+                content.sound = .default
+                content.badge = 1
+            case .periodic(let isFirst):
+                content.title = "Reminder: \(habit.name)"
+                content.body = getPeriodicMessage(for: habit, isFirst: isFirst)
+                content.sound = .default
+            }
+            let trigger = UNCalendarNotificationTrigger(dateMatching: planned.dateComponents, repeats: planned.repeats)
+            let request = UNNotificationRequest(identifier: planned.identifier, content: content, trigger: trigger)
+            UNUserNotificationCenter.current().add(request) { error in
+                if let error = error {
+                    print("Failed to schedule notification: \(error)")
+                }
+            }
         }
     }
 
@@ -62,75 +86,84 @@ class NotificationService {
 
         scheduleReminder(for: habit)
     }
-    
-    private func scheduleSingleReminders(for habit: Habit) {
-        let times = habit.effectiveReminderTimes
-        guard !times.isEmpty else { return }
-        
+
+    static func plannedReminders(for habit: Habit, now: Date = DateService.now()) -> [PlannedReminder] {
+        guard isRemindersEnabled, habit.reminderEnabled else { return [] }
         let calendar = Calendar.current
-        
-        for (index, reminderTime) in times.enumerated() {
-            let content = UNMutableNotificationContent()
-            content.title = "Time for \(habit.name)"
-            content.body = getSmartMessage(for: habit)
-            content.sound = .default
-            content.badge = 1
-            
-            let components = calendar.dateComponents([.hour, .minute], from: reminderTime)
-            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-            
-            let request = UNNotificationRequest(
-                identifier: "\(habit.id.uuidString)-single-\(index)",
-                content: content,
-                trigger: trigger
-            )
-            
-            UNUserNotificationCenter.current().add(request) { error in
-                if let error = error {
-                    print("Failed to schedule notification: \(error)")
+        let today = DateService.shared.startOfEffectiveDay(for: now)
+
+        if habit.isCompletedOn(date: now) {
+            guard let nextDay = calendar.date(byAdding: .day, value: 1, to: today) else { return [] }
+            let dayComponents = calendar.dateComponents([.year, .month, .day], from: nextDay)
+            if habit.reminderType == .periodic {
+                guard let startTime = habit.periodicStartTime,
+                      let endTime = habit.periodicEndTime else { return [] }
+                let startHour = calendar.component(.hour, from: startTime)
+                let startMinute = calendar.component(.minute, from: startTime)
+                let endHour = calendar.component(.hour, from: endTime)
+                let reminderHours = periodicReminderHours(
+                    startHour: startHour,
+                    endHour: endHour,
+                    intervalHours: habit.periodicIntervalHours
+                )
+                return reminderHours.enumerated().map { index, currentHour in
+                    var components = dayComponents
+                    components.hour = currentHour
+                    components.minute = startMinute
+                    return PlannedReminder(
+                        identifier: "\(habit.id.uuidString)-periodic-\(index)",
+                        dateComponents: components,
+                        repeats: false,
+                        kind: .periodic(isFirst: index == 0)
+                    )
                 }
+            }
+            return habit.effectiveReminderTimes.enumerated().map { index, reminderTime in
+                let timeComponents = calendar.dateComponents([.hour, .minute], from: reminderTime)
+                var components = dayComponents
+                components.hour = timeComponents.hour
+                components.minute = timeComponents.minute
+                return PlannedReminder(
+                    identifier: "\(habit.id.uuidString)-single-\(index)",
+                    dateComponents: components,
+                    repeats: false,
+                    kind: .single
+                )
             }
         }
-    }
-    
-    private func schedulePeriodicReminders(for habit: Habit) {
-        guard let startTime = habit.periodicStartTime,
-              let endTime = habit.periodicEndTime else { return }
-        
-        let calendar = Calendar.current
-        let startHour = calendar.component(.hour, from: startTime)
-        let startMinute = calendar.component(.minute, from: startTime)
-        let endHour = calendar.component(.hour, from: endTime)
-        let reminderHours = Self.periodicReminderHours(
-            startHour: startHour,
-            endHour: endHour,
-            intervalHours: habit.periodicIntervalHours
-        )
-        
-        for (reminderIndex, currentHour) in reminderHours.enumerated() {
-            let content = UNMutableNotificationContent()
-            content.title = "Reminder: \(habit.name)"
-            content.body = getPeriodicMessage(for: habit, isFirst: reminderIndex == 0)
-            content.sound = .default
-            
-            var components = DateComponents()
-            components.hour = currentHour
-            components.minute = startMinute
-            
-            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-            
-            let identifier = "\(habit.id.uuidString)-periodic-\(reminderIndex)"
-            let request = UNNotificationRequest(
-                identifier: identifier,
-                content: content,
-                trigger: trigger
+
+        if habit.reminderType == .periodic {
+            guard let startTime = habit.periodicStartTime,
+                  let endTime = habit.periodicEndTime else { return [] }
+            let startHour = calendar.component(.hour, from: startTime)
+            let startMinute = calendar.component(.minute, from: startTime)
+            let endHour = calendar.component(.hour, from: endTime)
+            let reminderHours = periodicReminderHours(
+                startHour: startHour,
+                endHour: endHour,
+                intervalHours: habit.periodicIntervalHours
             )
-            
-            UNUserNotificationCenter.current().add(request) { error in
-                if let error = error {
-                    print("Failed to schedule periodic notification: \(error)")
-                }
+            return reminderHours.enumerated().map { index, currentHour in
+                var components = DateComponents()
+                components.hour = currentHour
+                components.minute = startMinute
+                return PlannedReminder(
+                    identifier: "\(habit.id.uuidString)-periodic-\(index)",
+                    dateComponents: components,
+                    repeats: true,
+                    kind: .periodic(isFirst: index == 0)
+                )
             }
+        }
+
+        return habit.effectiveReminderTimes.enumerated().map { index, reminderTime in
+            let components = calendar.dateComponents([.hour, .minute], from: reminderTime)
+            return PlannedReminder(
+                identifier: "\(habit.id.uuidString)-single-\(index)",
+                dateComponents: components,
+                repeats: true,
+                kind: .single
+            )
         }
     }
 

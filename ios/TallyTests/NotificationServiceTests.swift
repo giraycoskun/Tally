@@ -5,10 +5,10 @@
 
 import Testing
 import Foundation
-import UserNotifications
+import SwiftData
 @testable import Tally
 
-@Suite
+@Suite(.serialized)
 struct NotificationServiceTests {
 
     @Test func periodicHoursTerminateForNonPositiveInterval() {
@@ -37,7 +37,7 @@ struct NotificationServiceTests {
         #expect(!NotificationService.isRemindersEnabled)
     }
 
-    @Test @MainActor func disabledReminderSettingPreventsScheduling() async {
+    @Test @MainActor func disabledReminderSettingPreventsScheduling() {
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: NotificationService.notificationsEnabledKey)
         defer {
@@ -46,14 +46,63 @@ struct NotificationServiceTests {
             } else {
                 defaults.removeObject(forKey: NotificationService.notificationsEnabledKey)
             }
-            NotificationService.shared.cancelAllReminders()
         }
 
-        NotificationService.shared.cancelAllReminders()
         defaults.set(false, forKey: NotificationService.notificationsEnabledKey)
         let habit = Habit(name: "Reminder Test", reminderTime: Date(), reminderEnabled: true, reminderType: .single)
-        NotificationService.shared.scheduleSmartReminders(for: [habit])
-        let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
-        #expect(pending.isEmpty)
+        #expect(NotificationService.plannedReminders(for: habit, now: Date()).isEmpty)
+    }
+
+    @Test @MainActor func completedHabitKeepsTomorrowsReminderQueued() throws {
+        let defaults = UserDefaults.standard
+        let previousEnabled = defaults.object(forKey: NotificationService.notificationsEnabledKey)
+        let previousSwitchHour = defaults.object(forKey: "daySwitchHour")
+        defer {
+            if let previousEnabled {
+                defaults.set(previousEnabled, forKey: NotificationService.notificationsEnabledKey)
+            } else {
+                defaults.removeObject(forKey: NotificationService.notificationsEnabledKey)
+            }
+            if let previousSwitchHour {
+                defaults.set(previousSwitchHour, forKey: "daySwitchHour")
+            } else {
+                defaults.removeObject(forKey: "daySwitchHour")
+            }
+        }
+
+        defaults.set(true, forKey: NotificationService.notificationsEnabledKey)
+        defaults.set(0, forKey: "daySwitchHour")
+
+        let container = try ModelContainer(
+            for: Habit.self,
+            HabitEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        let calendar = Calendar.current
+        let now = Date()
+        let reminderTime = calendar.date(bySettingHour: 9, minute: 30, second: 0, of: now)!
+        let habit = Habit(name: "Future Reminder", reminderTime: reminderTime, reminderEnabled: true, reminderType: .single)
+        context.insert(habit)
+        habit.toggleCompletion(for: now, context: context)
+
+        let planned = NotificationService.plannedReminders(for: habit, now: now)
+        #expect(planned.count == 1)
+        let reminder = try #require(planned.first)
+        #expect(reminder.identifier == "\(habit.id.uuidString)-single-0")
+        #expect(!reminder.repeats)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: DateService.shared.startOfEffectiveDay(for: now))!
+        let expectedDay = calendar.dateComponents([.year, .month, .day], from: tomorrow)
+        #expect(reminder.dateComponents.year == expectedDay.year)
+        #expect(reminder.dateComponents.month == expectedDay.month)
+        #expect(reminder.dateComponents.day == expectedDay.day)
+        #expect(reminder.dateComponents.hour == 9)
+        #expect(reminder.dateComponents.minute == 30)
+
+        let fresh = Habit(name: "Fresh", reminderTime: reminderTime, reminderEnabled: true, reminderType: .single)
+        let repeating = try #require(NotificationService.plannedReminders(for: fresh, now: now).first)
+        #expect(repeating.repeats)
+        #expect(repeating.dateComponents.hour == 9)
+        #expect(repeating.dateComponents.minute == 30)
     }
 }
