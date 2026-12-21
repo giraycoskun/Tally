@@ -65,6 +65,10 @@ struct HabitListView: View {
             syncOrderedHabits()
             ensureInitialSortOrder()
         }
+        .onChange(of: habits.map(\.sortOrder)) { _, _ in
+            syncOrderedHabits()
+            ensureInitialSortOrder()
+        }
     }
     
     private var habitList: some View {
@@ -102,14 +106,18 @@ struct HabitListView: View {
     private func ensureInitialSortOrder() {
         guard !habits.isEmpty else { return }
         let uniqueOrderCount = Set(habits.map(\.sortOrder)).count
-        if uniqueOrderCount <= 1 {
-            let sortedByCreatedAt = habits.sorted { $0.createdAt < $1.createdAt }
+        guard uniqueOrderCount <= 1 else { return }
+        let sortedByCreatedAt = habits.sorted { $0.createdAt < $1.createdAt }
+        let isNormalized = sortedByCreatedAt.enumerated().allSatisfy { entry in
+            entry.element.sortOrder == entry.offset
+        }
+        if !isNormalized {
             for (index, habit) in sortedByCreatedAt.enumerated() {
                 habit.sortOrder = index
             }
             try? modelContext.save()
-            orderedHabits = sortedByCreatedAt
         }
+        orderedHabits = sortedByCreatedAt
     }
     
     private func persistSortOrder(_ items: [Habit]) {
