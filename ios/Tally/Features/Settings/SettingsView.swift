@@ -210,7 +210,7 @@ struct SettingsView: View {
             HStack {
                 Text("Version")
                 Spacer()
-                Text("Version \(AppVersion.version)")
+                Text(AppVersion.version)
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
