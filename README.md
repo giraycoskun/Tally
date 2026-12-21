@@ -10,6 +10,8 @@ A local-first habit tracker built around three parts in one repository: an insta
 
 Everyone has their own idea of a habit tracker, and most apps limit the number of habits. Tally is free, with no limits on habits or entries, and runs on your own server and device.
 
+**Documentation:** [Technical docs](https://giraycoskun.github.io/Tally/) — architecture, API, data model, PWA, iOS and release guides built with MkDocs Material from [`docs/`](docs/).
+
 **Native iOS source:** [`ios/`](ios/README.md) — SwiftUI, SwiftData, iOS 17+, distributed as an unsigned IPA through AltStore and SideStore.
 
 **Release notes:** [web and server](CHANGELOG.md) · [native iOS](ios/CHANGELOG.md).
@@ -46,7 +48,9 @@ The PWA stores habits, entries and settings in IndexedDB and works offline. Opti
 ├── tests/                      Web/PWA and server tests (Vitest)
 ├── public/                     PWA icons and app-shell assets
 ├── ios/                        Native SwiftUI app (see ios/README.md)
-├── .github/workflows/          Web/server CI and iOS release workflow
+├── docs/                       MkDocs Material technical documentation
+├── mkdocs.yml / requirements-docs.txt
+├── .github/workflows/          Web/server CI, docs Pages deploy and iOS release workflows
 ├── package.json / vite.config.ts / vitest.config.ts / tsconfig*.json
 └── .env.example
 ```
@@ -90,6 +94,15 @@ xcodebuild test -project Tally.xcodeproj -scheme Tally \
 
 See [`ios/README.md`](ios/README.md) for the iOS architecture, AltStore install and release process.
 
+For the documentation site:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-docs.txt
+.venv/bin/mkdocs serve        # preview on http://127.0.0.1:8000
+.venv/bin/mkdocs build --strict
+```
+
 ## Self-hosted sync server
 
 The server in `src/server` is the authentication foundation for sync accounts:
@@ -130,7 +143,7 @@ The web/PWA, sync server and native iOS apps share one semantic version number (
 
 Existing iOS releases made before the merge remain available under their original `v*` tags and in the AltStore version history.
 
-`CI` runs typecheck, lint, tests, build and production dependency audit for the web/server project. The iOS release workflow regenerates the Xcode project, runs unit tests, archives an unsigned build and publishes the AltStore source.
+`CI` runs typecheck, lint, tests, build and production dependency audit for the web/server project, plus `mkdocs build --strict` for the documentation. The Docs workflow deploys the MkDocs site to `https://giraycoskun.github.io/Tally/` on pushes to `main`. The iOS release workflow regenerates the Xcode project, runs unit tests, archives an unsigned build and publishes the AltStore source.
 
 ## License
 

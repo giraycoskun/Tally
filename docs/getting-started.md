@@ -1,0 +1,121 @@
+# Getting started
+
+## Requirements
+
+- **Node.js 24 or newer** for the PWA and sync server.
+- **npm** for dependencies and scripts.
+- **Python 3.12+ (optional)** for building this documentation site locally.
+- **Xcode 16+**, **XcodeGen** and an iOS 17+ simulator or device for the native app.
+
+```bash
+git clone https://github.com/giraycoskun/Tally.git
+cd Tally
+npm install
+```
+
+## Web and sync server development
+
+```bash
+npm run dev        # Vite PWA on http://localhost:5173, sync API on http://localhost:3000
+npm run typecheck  # TypeScript for web and server
+npm run lint       # ESLint
+npm test           # Vitest web and server suites
+npm run build      # dist/web (PWA) and dist/server (Fastify bundle)
+npm start          # run the bundled sync server from dist/server
+```
+
+Vite proxies `/api` to `http://127.0.0.1:3000` in development, so the PWA calls the sync server on the same origin.
+
+### Routes
+
+| URL | Screen |
+| --- | --- |
+| `/` | Public landing page with app preview, features and PWA install guidance |
+| `/app` | Habit home: Last 7 Days, Today quick-complete row, habit cards with compact grids, overall activity |
+| `/app/habits/:id` | Habit detail: stats, behavior curve, reminder summary, activity grid, recent activity, edit/delete |
+| `/app/stats` | Statistics dashboard |
+| `/app/settings` | Theme, day boundary, notifications, export/import, sync account, feedback, reset |
+| `/habits/:id`, `/stats`, `/settings` | Legacy redirects to the `/app` routes |
+| Any unknown path | Redirects to `/app` |
+
+The PWA manifest uses `start_url: "/app"` with `id: "/"` so installed apps launch directly into the app while preserving the install identity.
+
+### Environment variables
+
+Server configuration is validated with Zod in `src/server/config/env.ts`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | `development`, `test` or `production` |
+| `HOST` | `127.0.0.1` | Listen address |
+| `PORT` | `3000` | Listen port |
+| `DATABASE_PATH` | `./data/tally.sqlite` | SQLite file path; parent directories are created automatically |
+| `SESSION_DAYS` | `60` | Session lifetime in days, from 1 to 365 |
+| `ALLOW_REGISTRATION` | `true` | Set `false` to reject new registrations while keeping login available |
+| `TRUST_PROXY` | empty | Comma-separated proxy IPs or CIDRs whose `X-Forwarded-For` header is trusted |
+| `LOG_LEVEL` | `info` | Fastify log level: `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
+
+See `.env.example` for a template. Pass values through your shell or process manager, or use Node's `--env-file` support when starting the server. Leave `TRUST_PROXY` empty unless Tally runs behind a reverse proxy you control; otherwise clients can spoof their source IP for rate limiting.
+
+### Database migrations
+
+Migrations in `src/server/migrations/` run automatically when `src/server/index.ts` starts. Run them without starting the server:
+
+```bash
+npm run server:migrate
+```
+
+`runMigrations` reads migrations from `resolve(process.cwd(), "src/server/migrations")`, so start the server from the repository root or include `src/server/migrations` next to the bundle in your deployment.
+
+## Native iOS development
+
+```bash
+cd ios
+brew install xcodegen
+xcodegen generate
+open Tally.xcodeproj
+```
+
+Build and test from the repository root:
+
+```bash
+xcodebuild test -project ios/Tally.xcodeproj -scheme Tally \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:TallyTests
+```
+
+Remove `-only-testing:TallyTests` to also run the XCUITest UI suite. Regenerate the committed Xcode project after changing `ios/project.yml` or adding Swift files.
+
+## Install the PWA
+
+1. Deploy or run the PWA over HTTPS (localhost is treated as secure by browsers during development).
+2. Open the root URL and choose **Open Tally** to use the app at `/app`.
+3. Install it:
+   - **iPhone / iPad (Safari):** Share then **Add to Home Screen**.
+   - **Android / desktop (Chrome or Edge):** browser menu then **Install app** or **Add to Home screen**.
+4. Launch Tally from the home screen. Data is stored in IndexedDB in that browser profile.
+
+The landing page handles the browser `beforeinstallprompt` event when available and otherwise shows browser-specific installation steps.
+
+## Native iOS installation
+
+Tally is distributed as an unsigned IPA for AltStore and SideStore. Add the source
+
+`https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json`
+
+or download `Tally.ipa` from the latest `ios-v*` GitHub release and sign it with your own Apple ID. Free accounts can sign three apps and must refresh every seven days. See [Native iOS](native-ios.md) and `ios/README.md` for details.
+
+## Documentation locally
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-docs.txt
+.venv/bin/mkdocs serve
+```
+
+Open `http://127.0.0.1:8000`. To validate the same strict build used by CI and GitHub Pages:
+
+```bash
+.venv/bin/mkdocs build --strict
+```
+
+The build output goes to `site/`, which is ignored by Git. See [Deployment and releases](deployment.md) for how the Docs workflow publishes the site.

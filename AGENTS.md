@@ -7,6 +7,7 @@ Tally is a local-first habit tracker with an installable web app (PWA), a self-h
 - **Web:** React 18, TypeScript, Vite, React Router, Dexie (IndexedDB), Recharts, vite-plugin-pwa, Vitest
 - **Server:** Fastify 5, TypeScript, SQLite (better-sqlite3), Kysely, Zod, Argon2id (`@node-rs/argon2`)
 - **iOS:** SwiftUI, SwiftData, Swift Charts, UserNotifications, Swift 5, iOS 17.0+, XcodeGen project
+- **Docs:** MkDocs Material, published to GitHub Pages
 - **Node:** 24+
 
 ## Project Structure
@@ -48,7 +49,9 @@ Tally is a local-first habit tracker with an installable web app (PWA), a self-h
 │   ├── altstore.json             AltStore/SideStore source
 │   ├── altstore/                 Source icon and screenshots
 │   └── scripts/                  Changelog and AltStore release helpers
-├── .github/workflows/            ci.yml (web/server) and ios-release.yml
+├── docs/                         MkDocs Material technical documentation
+├── mkdocs.yml / requirements-docs.txt
+├── .github/workflows/            ci.yml, pages.yml (docs) and ios-release.yml
 └── package.json, vite.config.ts, vitest.config.ts, tsconfig*.json, eslint.config.js
 ```
 
@@ -102,6 +105,14 @@ npm run typecheck
 npm run lint
 npm run build       # dist/web and dist/server
 npm start
+```
+
+Docs (MkDocs Material):
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-docs.txt
+.venv/bin/mkdocs serve
+.venv/bin/mkdocs build --strict
 ```
 
 iOS:

@@ -257,6 +257,9 @@ export function LandingPage() {
         <nav className="landing-nav-links" aria-label="Landing navigation">
           <a href="#features">Features</a>
           <a href="#install">Install</a>
+          <a href="https://giraycoskun.github.io/Tally/" target="_blank" rel="noreferrer">
+            Docs
+          </a>
           <a href="https://github.com/giraycoskun/Tally" target="_blank" rel="noreferrer">
             GitHub
           </a>
@@ -488,6 +491,9 @@ export function LandingPage() {
             <Link to="/app">Open app</Link>
             <a href="#features">Features</a>
             <a href="#install">Install</a>
+            <a href="https://giraycoskun.github.io/Tally/" target="_blank" rel="noreferrer">
+              Docs
+            </a>
             <a href="https://github.com/giraycoskun/Tally" target="_blank" rel="noreferrer">
               <Github size={15} /> GitHub
             </a>

@@ -19,6 +19,9 @@ The project follows semantic versioning. Web/server releases use tags named
 - The Tally app now lives under `/app` so installed PWAs launch directly into
   the app; legacy `/habits/*`, `/stats` and `/settings` links redirect to their
   new paths.
+- Added a MkDocs Material technical documentation site under `docs/`, built
+  and deployed to GitHub Pages from `main` by `.github/workflows/pages.yml`,
+  and validated by `mkdocs build --strict` in CI.
 
 ## [1.4.0] - 2026-12-21
 
