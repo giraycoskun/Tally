@@ -1,13 +1,20 @@
 # Changelog
 
-All notable changes to the Tally web app/PWA and sync server are recorded here.
-The native iOS app is versioned and released independently; see
-[`ios/CHANGELOG.md`](ios/CHANGELOG.md).
+All notable changes to the Tally web app/PWA, sync server and native iOS app are
+recorded here. Both clients share a single semantic version number; the native
+iOS app keeps additional platform notes in [`ios/CHANGELOG.md`](ios/CHANGELOG.md).
 
 The project follows semantic versioning. Web/server releases use tags named
-`vX.Y.Z`; native iOS releases use `ios-vX.Y.Z`.
+`vX.Y.Z`; native iOS releases use `ios-vX.Y.Z` from the same shared version.
 
 ## [Unreleased]
+
+## [1.4.0] - 2026-12-21
+
+### Added
+
+- Persistent habit reordering on the web/PWA with accessible up/down controls,
+  matching iOS drag reordering and normalizing legacy sort order.
 
 ### Changed
 
@@ -15,6 +22,16 @@ The project follows semantic versioning. Web/server releases use tags named
   the native iOS app under `ios/`, matching the Hubblarr monorepo layout: root
   PWA and Fastify sync server under `src/web` and `src/server`, shared `tests/`,
   and the SwiftUI app in `ios/` with XcodeGen and `ios-v*` releases.
+- Aligned the web/PWA and native iOS app on the shared semantic version 1.4.0;
+  web Settings and JSON exports now report the version from `package.json`.
+- Aligned weekly habit behavior curve projections with iOS.
+- Improved PWA responsiveness with resized icons, lazy-loaded chart routes and
+  live-query data refresh.
+
+### Fixed
+
+- Hardened import validation, sync authentication, date-boundary calculations
+  and reminder configuration based on security, performance and bug reviews.
 
 ## [1.0.0] - 2026-08-27
 

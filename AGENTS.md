@@ -119,7 +119,7 @@ xcodebuild test -project Tally.xcodeproj -scheme Tally \
 4. **Grid sizing** — both `ContributionGridView` and the overall activity grid use `GeometryReader` for responsive width.
 5. **Day boundary** — configurable day switch hour (0–6 AM) in Settings. Use `DateService.shared` (iOS) or `src/web/utils/date.ts` (web).
 6. **Sync server is auth-only** — connecting a sync account does not yet sync habit data; web data remains in local IndexedDB and iOS data in local SwiftData.
-7. **Release tags** — web/server use `vX.Y.Z`; native iOS uses `ios-vX.Y.Z`. The AltStore source is `ios/altstore.json`.
+7. **Release tags** — both clients share one semantic version (`package.json` and `ios/Version.xcconfig`); web/server use `vX.Y.Z`; native iOS uses `ios-vX.Y.Z`. The AltStore source is `ios/altstore.json`.
 8. **Assets and paths** — iOS sources belong under `ios/Tally` by layer/feature; new files should be placed in the matching folder and added to the XcodeGen project with `xcodegen generate`.
 
 ## Future Improvements

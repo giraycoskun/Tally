@@ -110,7 +110,7 @@ app and its data.
 
 ## Release a new version
 
-The app versions independently from the web app. It uses tags named
+Both clients share the same semantic version number. The iOS app uses tags named
 `ios-vX.Y.Z`, so web/server tags (`vX.Y.Z`) never trigger an iOS release.
 Existing releases made before the monorepo merge live under their original
 `vX.Y.Z` tags and stay in the AltStore version history.

@@ -11,7 +11,7 @@ export async function exportData(): Promise<ExportData> {
   const habits = await getHabitsWithEntries();
   return {
     exportedAt: new Date().toISOString(),
-    appVersion: "1.0.0-web",
+    appVersion: __APP_VERSION__,
     habits: habits.map(({ entries, ...habit }) => ({
       ...habit,
       entries: entries.map((entry) => ({

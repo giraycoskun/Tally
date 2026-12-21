@@ -110,7 +110,7 @@ export function SettingsView({ habits, settings, syncAccount, refresh }: { habit
 
       <section className="settings-section">
         <h2>About</h2>
-        <div className="settings-row"><span>Version</span><strong>1.0.0-web</strong></div>
+        <div className="settings-row"><span>Version</span><strong>{__APP_VERSION__}</strong></div>
         <div className="settings-row"><span>Habits</span><strong>{habits.length}</strong></div>
         <div className="settings-row"><span>Total Entries</span><strong>{totalEntries}</strong></div>
       </section>

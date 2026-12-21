@@ -1,6 +1,6 @@
 {
   "name": "tally",
-  "version": "1.0.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "Local-first habit tracker PWA, self-hosted sync server and native iOS client.",

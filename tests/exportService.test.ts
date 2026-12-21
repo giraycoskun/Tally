@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import packageJson from "../package.json";
 import { db } from "../src/web/db/database";
 import type { Habit, HabitEntry } from "../src/web/models/habit";
-import { importData, type ExportData } from "../src/web/services/exportService";
+import { exportData, importData, type ExportData } from "../src/web/services/exportService";
 
 const habitId = "11111111-1111-4111-8111-111111111111";
 const entryId = "22222222-2222-4222-8222-222222222222";
@@ -48,6 +49,11 @@ describe("export import identity handling", () => {
   beforeEach(async () => {
     await db.entries.clear();
     await db.habits.clear();
+  });
+
+  it("stamps exports with the shared package version", async () => {
+    const data = await exportData();
+    expect(data.appVersion).toBe(packageJson.version);
   });
 
   it("matches uppercase iOS UUIDs to existing lowercase web records", async () => {

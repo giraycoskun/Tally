@@ -49,6 +49,12 @@ struct ExportServiceTests {
     
     // MARK: - JSON Encoding/Decoding Tests
     
+    @Test func exportToJSONUsesAppVersion() throws {
+        let data = try exportService.exportToJSON(habits: [])
+        let decoded = try exportService.decodeFromJSON(data: data)
+        #expect(decoded.appVersion == AppVersion.version)
+    }
+
     @Test func encodeAndDecodeEmptyHabits() throws {
         let exportData = ExportData(
             exportedAt: Date(),
