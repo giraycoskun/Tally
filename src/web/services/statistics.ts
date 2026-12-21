@@ -189,20 +189,37 @@ export function idealStrength(day: number): number {
 
 export function behaviorCurve(habit: HabitWithEntries, now: Date, daySwitchHour: number): BehaviorPoint[] {
   const actual = actualStrengthHistory(habit, now, daySwitchHour);
-  const daysSinceCreated = Math.max(differenceInLocalDays(new Date(habit.createdAt), now), 0);
+  const createdDay = startOfEffectiveDay(new Date(habit.createdAt), daySwitchHour);
+  const today = startOfEffectiveDay(now, daySwitchHour);
+  const daysSinceCreated = Math.max(differenceInLocalDays(createdDay, today), 0);
   const startDay = Math.max(0, daysSinceCreated - 100);
   const endDay = Math.max(startDay + 100, daysSinceCreated + 14);
   const visibleActual = actual.filter((point) => point.day >= startDay);
   const ideal = Array.from({ length: endDay - startDay + 1 }, (_, offset) => ({ day: startDay + offset, strength: idealStrength(offset), kind: "ideal" as const }));
   const currentStrength = actual.at(-1)?.strength ?? 0;
   let strength = currentStrength;
-  const rate = completionRate(habit, now, daySwitchHour) / 100;
   const projected: BehaviorPoint[] = [];
-  for (let day = daysSinceCreated; day <= endDay; day += 1) {
-    if (habit.frequency === "Daily") {
+  if (habit.frequency === "Daily") {
+    const rate = completionRate(habit, now, daySwitchHour) / 100;
+    for (let day = daysSinceCreated; day <= endDay; day += 1) {
       strength = Math.min(Math.max(strength + rate * 0.045 * (1 - strength) - (1 - rate) * 0.08 * (1 - strength * 0.7), 0), 1);
+      projected.push({ day, strength, kind: "projected" });
     }
-    projected.push({ day, strength, kind: "projected" });
+  } else {
+    const weeklyTarget = Math.max(1, positiveWeeklyTarget(habit));
+    const avgCompletionsPerWeek = habit.entries.length === 0 ? 0 : totalCompletions(habit) / Math.max(1, daysSinceCreated / 7);
+    const weeklySuccessRate = Math.min(avgCompletionsPerWeek / weeklyTarget, 1);
+    let currentWeekInProjection = Math.floor(daysSinceCreated / 7);
+    for (let day = daysSinceCreated; day <= endDay; day += 1) {
+      const weekIndex = Math.floor(day / 7);
+      if (weekIndex > currentWeekInProjection) {
+        const expectedGain = weeklySuccessRate * 0.12 * (1 - strength);
+        const expectedDecay = (1 - weeklySuccessRate) * 0.15 * (1 - strength * 0.5);
+        strength = Math.min(Math.max(strength + expectedGain - expectedDecay, 0), 1);
+        currentWeekInProjection = weekIndex;
+      }
+      projected.push({ day, strength, kind: "projected" });
+    }
   }
   return [...ideal, ...visibleActual, ...projected];
 }

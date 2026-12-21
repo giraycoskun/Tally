@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HabitWithEntries } from "../src/web/models/habit";
 import { completionCountOn, completionProgressOn, completionRate, currentStreak, longestStreak, isWeeklyGoalMet, toggleCompletion, weeklyProgress } from "../src/web/services/habitLogic";
-import { contributionGridForHabit, appStats } from "../src/web/services/statistics";
+import { contributionGridForHabit, appStats, behaviorCurve } from "../src/web/services/statistics";
 import { startOfEffectiveDay, toStoredDay } from "../src/web/utils/date";
 
 function day(year: number, month: number, date: number, hour = 0) {
@@ -134,6 +134,21 @@ describe("statistics", () => {
     expect(cell?.count).toBe(1);
     expect(cell?.progress).toBe(0.5);
     expect(cell?.completed).toBe(false);
+  });
+
+  it("projects weekly habit strength at week boundaries like iOS", () => {
+    const h = habit([
+      [day(2026, 2, 1), true, 1],
+      [day(2026, 2, 2), true, 1],
+      [day(2026, 2, 8), true, 1],
+      [day(2026, 2, 9), true, 1]
+    ], { frequency: "Weekly", targetPerWeek: 2 });
+    const projected = behaviorCurve(h, day(2026, 2, 10, 12), 0).filter((point) => point.kind === "projected");
+    const beforeBoundary = projected.find((point) => point.day === 13);
+    const atBoundary = projected.find((point) => point.day === 14);
+
+    expect(beforeBoundary?.strength).toBeCloseTo(0.1728, 6);
+    expect(atBoundary?.strength).toBeCloseTo(0.1728 + 0.12 * (1 - 0.1728), 6);
   });
 
   it("summarizes app statistics from real entries", () => {
