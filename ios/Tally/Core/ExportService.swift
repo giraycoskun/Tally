@@ -308,7 +308,8 @@ class ExportService {
     }
 
     @MainActor
-    func applyImport(_ exportData: ExportData, to existingHabits: [Habit], context: ModelContext) {
+    @discardableResult
+    func applyImport(_ exportData: ExportData, to existingHabits: [Habit], context: ModelContext) -> [Habit] {
         var habitsById: [UUID: Habit] = [:]
         existingHabits.forEach { habit in
             habitsById[habit.id] = habit
@@ -395,6 +396,7 @@ class ExportService {
         }
 
         try? context.save()
+        return Array(habitsById.values)
     }
     
     func exportToJSON(habits: [Habit]) throws -> Data {

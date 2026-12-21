@@ -78,8 +78,9 @@ struct SettingsView: View {
                 }
                 Button("Import", role: .destructive) {
                     if let pendingImport {
-                        ExportService.shared.applyImport(pendingImport, to: habits, context: modelContext)
+                        let updatedHabits = ExportService.shared.applyImport(pendingImport, to: habits, context: modelContext)
                         self.pendingImport = nil
+                        NotificationService.shared.scheduleSmartReminders(for: updatedHabits)
                     }
                 }
             } message: {

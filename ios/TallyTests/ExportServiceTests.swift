@@ -254,10 +254,38 @@ struct ExportServiceTests {
                 createSampleExportableHabit(id: habitA.id.uuidString, name: "A", sortOrder: 1)
             ]
         )
-        ExportService.shared.applyImport(exportData, to: [habitA, habitB], context: context)
+        let imported = ExportService.shared.applyImport(exportData, to: [habitA, habitB], context: context)
 
+        #expect(imported.count == 2)
         #expect(habitB.sortOrder == 0)
         #expect(habitA.sortOrder == 1)
+    }
+
+    @Test @MainActor func applyImportReturnsNewAndExistingHabits() throws {
+        let container = try ModelContainer(
+            for: Habit.self,
+            HabitEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        let existing = Habit(name: "Existing", sortOrder: 0)
+        context.insert(existing)
+        try context.save()
+        let newId = UUID()
+
+        let exportData = ExportData(
+            exportedAt: Date(),
+            appVersion: "1.0.0",
+            habits: [
+                createSampleExportableHabit(id: existing.id.uuidString, name: "Existing Updated", sortOrder: 0),
+                createSampleExportableHabit(id: newId.uuidString, name: "New", sortOrder: 1)
+            ]
+        )
+        let imported = ExportService.shared.applyImport(exportData, to: [existing], context: context)
+
+        #expect(imported.count == 2)
+        #expect(Set(imported.map(\.id)) == Set([existing.id, newId]))
+        #expect(imported.first(where: { $0.id == existing.id })?.name == "Existing Updated")
     }
 
     private func makeWebExportJSON(

@@ -47,7 +47,10 @@ class NotificationService {
             cancelReminder(for: habit)
             return
         }
-        guard habit.reminderEnabled else { return }
+        guard habit.reminderEnabled else {
+            cancelReminder(for: habit)
+            return
+        }
         
         cancelReminder(for: habit)
 
@@ -255,8 +258,8 @@ class NotificationService {
             cancelAllReminders()
             return
         }
-        for habit in habits where habit.reminderEnabled {
-            scheduleReminder(for: habit)
+        for habit in habits {
+            syncReminderState(for: habit)
         }
     }
 }
