@@ -23,6 +23,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["apple-touch-icon.png", "favicon.svg"],
       manifest: {
+        id: "/",
         name: "Tally",
         short_name: "Tally",
         description: "A local-first habit tracker with contribution grids, analytics, and reminders.",
@@ -30,7 +31,7 @@ export default defineConfig({
         background_color: "#1F1B2E",
         display: "standalone",
         orientation: "portrait",
-        start_url: "/",
+        start_url: "/app",
         scope: "/",
         icons: [
           { src: "/pwa-192.png", sizes: "192x192", type: "image/png" },

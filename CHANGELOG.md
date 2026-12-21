@@ -9,6 +9,17 @@ The project follows semantic versioning. Web/server releases use tags named
 
 ## [Unreleased]
 
+### Added
+
+- Landing page at `/` with a live app preview, feature overview, PWA install
+  guidance and links into the app.
+
+### Changed
+
+- The Tally app now lives under `/app` so installed PWAs launch directly into
+  the app; legacy `/habits/*`, `/stats` and `/settings` links redirect to their
+  new paths.
+
 ## [1.4.0] - 2026-12-21
 
 ### Added

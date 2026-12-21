@@ -35,7 +35,7 @@ export function HabitDetailView({ habits, settings, refresh }: { habits: HabitWi
   return (
     <main className="page detail-page">
       <header className="topbar">
-        <button type="button" className="text-button" onClick={() => navigate("/")}>Back</button>
+        <button type="button" className="text-button" onClick={() => navigate("/app")}>Back</button>
         <h1>{habit.name}</h1>
         <button type="button" className="icon-action" aria-label="More actions" onClick={() => setEditing(true)}><MoreHorizontal /></button>
       </header>
@@ -141,7 +141,7 @@ export function HabitDetailView({ habits, settings, refresh }: { habits: HabitWi
             <p>This will permanently delete "{habit.name}" and all its history.</p>
             <div className="button-row">
               <button type="button" className="secondary-button" onClick={() => setConfirmDelete(false)}>Cancel</button>
-              <button type="button" className="danger-button" onClick={async () => { await deleteHabit(habit.id); navigate("/"); refresh(); }}>Delete</button>
+              <button type="button" className="danger-button" onClick={async () => { await deleteHabit(habit.id); navigate("/app"); refresh(); }}>Delete</button>
             </div>
           </div>
         </div>

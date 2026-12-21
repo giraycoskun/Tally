@@ -20,7 +20,7 @@ export function HabitCard({ habit, now, daySwitchHour, onChanged, onMoveUp, onMo
   return (
     <article className="habit-card">
       <div className="habit-row">
-        <Link to={`/habits/${habit.id}`} className="habit-link">
+        <Link to={`/app/habits/${habit.id}`} className="habit-link">
           <span className="habit-symbol" style={{ color: habit.colorHex, backgroundColor: `${habit.colorHex}2d` }}>
             <SymbolIcon name={habit.icon} />
           </span>
