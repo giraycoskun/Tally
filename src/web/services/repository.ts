@@ -85,6 +85,17 @@ export async function toggleHabitDate(habit: HabitWithEntries, date: Date, daySw
   });
 }
 
+export async function ensureInitialSortOrder() {
+  await db.transaction("rw", db.habits, async () => {
+    const habits = await db.habits.toArray();
+    if (habits.length === 0) return;
+    if (new Set(habits.map((habit) => habit.sortOrder)).size > 1) return;
+    const sorted = [...habits].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    if (sorted.every((habit, index) => habit.sortOrder === index)) return;
+    await Promise.all(sorted.map((habit, index) => db.habits.update(habit.id, { sortOrder: index })));
+  });
+}
+
 export async function reorderHabits(ids: string[]) {
   await db.transaction("rw", db.habits, async () => {
     await Promise.all(ids.map((id, sortOrder) => db.habits.update(id, { sortOrder })));

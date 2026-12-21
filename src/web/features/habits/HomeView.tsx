@@ -5,7 +5,7 @@ import { ContributionGrid } from "../../components/ContributionGrid";
 import { HabitForm } from "../../components/HabitForm";
 import { lastSevenDaySummary } from "../../services/statistics";
 import { completionProgressOn } from "../../services/habitLogic";
-import { createHabit, toggleHabitDate } from "../../services/repository";
+import { createHabit, reorderHabits, toggleHabitDate } from "../../services/repository";
 import { SymbolIcon } from "../../components/SymbolIcon";
 import { HabitCard } from "./HabitCard";
 import { requestReminderPermission } from "../../services/reminderService";
@@ -15,6 +15,16 @@ export function HomeView({ habits, settings, refresh }: { habits: HabitWithEntri
   const now = new Date();
   const completedToday = habits.filter((habit) => completionProgressOn(habit, now, settings.daySwitchHour) >= 1).length;
   const days = lastSevenDaySummary(habits, now, settings.daySwitchHour);
+
+  async function moveHabit(habitId: string, offset: -1 | 1) {
+    const ids = habits.map((habit) => habit.id);
+    const from = ids.indexOf(habitId);
+    const to = from + offset;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    await reorderHabits(ids);
+    await refresh();
+  }
 
   return (
     <main className="page">
@@ -80,8 +90,16 @@ export function HomeView({ habits, settings, refresh }: { habits: HabitWithEntri
             </div>
           </section>
 
-          {habits.map((habit) => (
-            <HabitCard habit={habit} key={habit.id} now={now} daySwitchHour={settings.daySwitchHour} onChanged={refresh} />
+          {habits.map((habit, index) => (
+            <HabitCard
+              habit={habit}
+              key={habit.id}
+              now={now}
+              daySwitchHour={settings.daySwitchHour}
+              onChanged={refresh}
+              onMoveUp={habits.length > 1 && index > 0 ? () => moveHabit(habit.id, -1) : undefined}
+              onMoveDown={habits.length > 1 && index < habits.length - 1 ? () => moveHabit(habit.id, 1) : undefined}
+            />
           ))}
 
           <section className="panel overall-activity-panel">

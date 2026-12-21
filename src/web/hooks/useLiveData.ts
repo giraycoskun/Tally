@@ -3,6 +3,7 @@ import { liveQuery } from "dexie";
 import type { AppSettings, HabitWithEntries, SyncAccount } from "../models/habit";
 import { defaultSettings } from "../models/habit";
 import { db, ensureSettings, getHabitsWithEntries } from "../db/database";
+import { ensureInitialSortOrder } from "../services/repository";
 
 function nextBoundaryDelay(now: Date, daySwitchHour: number): number {
   const next = new Date(now);
@@ -87,6 +88,10 @@ export function useTallyData() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
+
+  useEffect(() => {
+    if (habits.length > 0) void ensureInitialSortOrder();
+  }, [habits]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

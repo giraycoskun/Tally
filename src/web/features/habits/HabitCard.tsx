@@ -1,4 +1,4 @@
-import { BarChart3, CalendarCheck, Flame, Plus, Check } from "lucide-react";
+import { BarChart3, CalendarCheck, Check, ChevronDown, ChevronUp, Flame, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { HabitWithEntries } from "../../models/habit";
 import { completionCountOn, completionProgressOn, completionRate, completionsThisWeek, currentStreak, frequencyLabel, isCompletedOn, isWeeklyGoalMet } from "../../services/habitLogic";
@@ -6,7 +6,14 @@ import { toggleHabitDate } from "../../services/repository";
 import { ContributionGrid } from "../../components/ContributionGrid";
 import { SymbolIcon } from "../../components/SymbolIcon";
 
-export function HabitCard({ habit, now, daySwitchHour, onChanged }: { habit: HabitWithEntries; now: Date; daySwitchHour: number; onChanged: () => Promise<void> | void }) {
+export function HabitCard({ habit, now, daySwitchHour, onChanged, onMoveUp, onMoveDown }: {
+  habit: HabitWithEntries;
+  now: Date;
+  daySwitchHour: number;
+  onChanged: () => Promise<void> | void;
+  onMoveUp?: () => Promise<void> | void;
+  onMoveDown?: () => Promise<void> | void;
+}) {
   const completed = isCompletedOn(habit, now, daySwitchHour);
   const progress = completionProgressOn(habit, now, daySwitchHour);
   const todayCount = completionCountOn(habit, now, daySwitchHour);
@@ -34,6 +41,28 @@ export function HabitCard({ habit, now, daySwitchHour, onChanged }: { habit: Hab
             </span>
           </span>
         </Link>
+        {onMoveUp || onMoveDown ? (
+          <div className="reorder-controls">
+            <button
+              type="button"
+              className="reorder-button"
+              aria-label={`Move ${habit.name} up`}
+              disabled={!onMoveUp}
+              onClick={() => { void onMoveUp?.(); }}
+            >
+              <ChevronUp size={16} />
+            </button>
+            <button
+              type="button"
+              className="reorder-button"
+              aria-label={`Move ${habit.name} down`}
+              disabled={!onMoveDown}
+              onClick={() => { void onMoveDown?.(); }}
+            >
+              <ChevronDown size={16} />
+            </button>
+          </div>
+        ) : null}
         <button
           type="button"
           className="complete-button"
