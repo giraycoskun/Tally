@@ -18,7 +18,7 @@ Tally is a local-first habit tracker with an installable web app (PWA), a self-h
 │   │   ├── app/                  App shell and routing
 │   │   ├── components/           Shared form, grid, icon and stat components
 │   │   ├── features/habits/      Home, habit cards, detail workflow
-│   │   ├── features/landing/     Landing page, app preview and PWA install flow
+│   │   ├── features/landing/     Product landing page, gallery and PWA/iOS install flow
 │   │   ├── features/statistics/  Dashboard analytics
 │   │   ├── features/settings/    Settings, import/export, reset, sync account UI
 │   │   ├── db/                   Dexie database

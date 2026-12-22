@@ -74,7 +74,7 @@ The React entry point (`src/web/main.tsx`) registers the service worker and moun
 
 | Path | Component | Notes |
 | --- | --- | --- |
-| `/` | `LandingPage` | Public marketing page; does not render the app bottom tabs |
+| `/` | `LandingPage` | Public product landing page: hero, PWA/iOS install cards, capability groups, screenshot gallery; no app bottom tabs |
 | `/app` | `HomeView` | Inside `.app-shell` with bottom navigation |
 | `/app/habits/:id` | Lazy `HabitDetailView` | Habit detail and editing |
 | `/app/stats` | Lazy `StatisticsView` | Dashboard analytics with Recharts |

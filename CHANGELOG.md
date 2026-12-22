@@ -11,8 +11,9 @@ The project follows semantic versioning. Web/server releases use tags named
 
 ### Added
 
-- Landing page at `/` with a live app preview, feature overview, PWA install
-  guidance and links into the app.
+- Product landing page at `/` modeled on the Hubblarr landing page: hero
+  overview, PWA and AltStore install cards, local-first flow, grouped
+  capability overview, rotating screenshot gallery and technical docs links.
 
 ### Changed
 

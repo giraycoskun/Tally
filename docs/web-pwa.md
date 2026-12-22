@@ -104,12 +104,17 @@ Version 2 lived alongside an early `auth` table; version 3 replaced it with `dev
 
 ### Landing page (`/`)
 
-`LandingPage` is built from the same theme tokens and real `ContributionGrid` component as the app. It includes:
+`LandingPage` is styled in Tally's theme tokens and mirrors the structure of the Hubblarr product landing page:
 
-- Hero copy, primary CTA to `/app`, install CTA and proof points.
-- A preview panel with deterministic sample habits built at runtime from the real contribution grid and statistics services.
-- Feature cards, a three-step daily loop, PWA installation panel and iOS/AltStore callout.
-- `useInstallPrompt()`, which captures `beforeinstallprompt`, calls `prompt()`, tracks `appinstalled` and standalone display mode via `matchMedia("(display-mode: standalone)")`, and shows browser or iOS instructions when no native prompt is available.
+- **Top bar:** app icon and wordmark, `package.json` version pill, and a "Go to Technical Docs" pill linking to the published MkDocs site.
+- **Hero:** local-first eyebrow, "Free & open source" tag, product headline and description, primary **Open Tally** CTA to `/app`, **Install app** CTA and **Self host** link to the deployment docs, followed by a 2x2 highlight grid (local-first storage, daily/weekly goals, progress analytics, PWA + native iOS).
+- **Client install cards:** side-by-side cards for the installable PWA (steps, install button, PWA docs link) and iOS via AltStore (source URL, source JSON, IPA releases and self-signing guide). Keyboard-visible links and a small install-flow diagram show both paths ending in local-first on-device storage with optional sync auth.
+- **Capability groups:** four grouped sections (Tracking, Insights, Personalization, Platform) with four items each and colored group icons, describing habits, targets, grids, streaks, behavior curve, themes, day boundary, reminders, JSON export/import, PWA, native iOS, sync auth and local storage.
+- **Screenshot gallery:** rotating carousel of three real PWA screenshots and two native iOS screenshots from `public/screenshots/`, with previous/next controls, play/pause toggle, clickable thumbnails, hover/focus pause, reduced-motion support and slide captions.
+- **Footer:** copyright, GitHub, LinkedIn, email and technical docs links plus an as-is/open-source note.
+- **Install prompt:** `useInstallPrompt()` captures `beforeinstallprompt`, calls `prompt()`, tracks `appinstalled` and standalone display mode via `matchMedia("(display-mode: standalone)")`. When no native prompt is available, the hero button scrolls to the client cards and the PWA card install button shows browser or iOS instructions.
+
+Screenshots for the gallery live in `public/screenshots/` (`web-home.webp`, `web-stats.webp`, `web-detail.webp`, `ios-home.png`, `ios-stats.png`). The Workbox precache glob includes `webp` so they are available offline with the rest of the app shell.
 
 ### Home (`/app`)
 
