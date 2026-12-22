@@ -8,7 +8,7 @@ The web client in `src/web/` is a React 18 single-page application built with Vi
 | --- | --- | --- |
 | Entry | `src/web/main.tsx`, `index.html` | Mounts React inside `BrowserRouter`, registers the service worker with `registerSW({ immediate: true })` |
 | Routing and shell | `src/web/app/App.tsx` | Landing page at `/`, app shell and bottom tabs under `/app`, legacy redirects |
-| Landing page | `src/web/features/landing/LandingPage.tsx` | Hero, live preview, features, daily loop, install prompt and footer |
+| Landing page | `src/web/features/landing/LandingPage.tsx` | Editorial hero, interactive today demo, manifesto, bento features, install options and footer |
 | Habits | `src/web/features/habits/` | `HomeView`, `HabitCard`, `HabitDetailView` |
 | Statistics | `src/web/features/statistics/StatisticsView.tsx` | Summary cards, weekly chart, rankings and overall grid |
 | Settings | `src/web/features/settings/SettingsView.tsx` | Theme, day boundary, notifications, data, sync account, feedback and reset |
@@ -104,17 +104,17 @@ Version 2 lived alongside an early `auth` table; version 3 replaced it with `dev
 
 ### Landing page (`/`)
 
-`LandingPage` is styled in Tally's theme tokens and mirrors the structure of the Hubblarr product landing page:
+`LandingPage` uses an original editorial design: display serif headlines, a restrained dark plum palette with lilac, mint and cyan accents, and system fonts with no extra dependencies. The page title and headline are **"Show up. Watch it add up."**
 
-- **Top bar:** app icon and wordmark, `package.json` version pill, and a "Go to Technical Docs" pill linking to the published MkDocs site.
-- **Hero:** local-first eyebrow, "Free & open source" tag, product headline and description, primary **Open Tally** CTA to `/app`, **Install app** CTA and **Self host** link to the deployment docs, followed by a 2x2 highlight grid (local-first storage, daily/weekly goals, progress analytics, PWA + native iOS).
-- **Client install cards:** side-by-side cards for the installable PWA (steps, install button, PWA docs link) and iOS via AltStore (source URL, source JSON, IPA releases and self-signing guide). Keyboard-visible links and a small install-flow diagram show both paths ending in local-first on-device storage with optional sync auth.
-- **Capability groups:** four grouped sections (Tracking, Insights, Personalization, Platform) with four items each and colored group icons, describing habits, targets, grids, streaks, behavior curve, themes, day boundary, reminders, JSON export/import, PWA, native iOS, sync auth and local storage.
-- **Screenshot gallery:** rotating carousel of three real PWA screenshots and two native iOS screenshots from `public/screenshots/`, with previous/next controls, play/pause toggle, clickable thumbnails, hover/focus pause, reduced-motion support and slide captions.
-- **Footer:** copyright, GitHub, LinkedIn, email and technical docs links plus an as-is/open-source note.
-- **Install prompt:** `useInstallPrompt()` captures `beforeinstallprompt`, calls `prompt()`, tracks `appinstalled` and standalone display mode via `matchMedia("(display-mode: standalone)")`. When no native prompt is available, the hero button scrolls to the client cards and the PWA card install button shows browser or iOS instructions.
+- **Header:** Tally icon and wordmark, section links (**Why Tally**, **Features**, **Get the app**), a **Docs** link to the published MkDocs site, GitHub icon and an **Open app** button to `/app`.
+- **Hero:** eyebrow, headline, local-first description, **Start tracking** CTA to `/app`, **Install app** button and trust row (no account required, works offline, open source MIT). The right side renders `HabitDemo`: three toggleable habits (**Read 20 pages**, **Exercise**, **Hydrate**) with `aria-pressed`, a live `x/3 done` count, a seven-day contribution grid whose today column reflects the toggles, a status message and an `x/21 this week` total. State is local React state and resets on reload.
+- **Manifesto:** "Most trackers count streaks. We help you notice the days you show up." with supporting copy and four facts: 0 accounts required, 100% on-device data, 2 clients on one model and 5 matte themes.
+- **Bento features:** five cards with CSS and SVG visuals: contribution grids (15x7 deterministic sample), behavior strength curve, daily and weekly goals, themes and day-boundary example, and local-first data chips covering on-device storage, JSON export/import and optional sync auth.
+- **Get the app:** installable PWA tile (native install button or installed badge, PWA guide link, fallback hint) and native iOS via AltStore tile (slash-wrapped source URL, **Copy** button, source JSON, IPA downloads and iOS guide links). The Copy button uses `navigator.clipboard.writeText` with a hidden textarea and `document.execCommand("copy")` fallback, then shows **Copied** for two seconds. Desktop also shows `public/screenshots/ios-home.png` in a phone frame with a local-first badge.
+- **Final CTA and footer:** **Open Tally** and **Read the docs** buttons, section/GitHub/docs links, the shared app version from `__APP_VERSION__`, copyright and an as-is/open-source note.
+- **Install prompt:** `useInstallPrompt()` captures `beforeinstallprompt`, calls `prompt()`, tracks `appinstalled` and standalone display mode via `matchMedia("(display-mode: standalone)")`. When a native prompt is available, the hero **Install app** button opens it; otherwise it scrolls to `#get`. The PWA tile install button shows browser or iOS add-to-home-screen instructions when no native prompt is available.
 
-Screenshots for the gallery live in `public/screenshots/` (`web-home.webp`, `web-stats.webp`, `web-detail.webp`, `ios-home.png`, `ios-stats.png`). The Workbox precache glob includes `webp` so they are available offline with the rest of the app shell.
+`public/screenshots/ios-home.png` is the landing page's only image asset and is precached with the rest of the app shell. The page also honors `prefers-reduced-motion` by disabling hover transforms and transitions.
 
 ### Home (`/app`)
 

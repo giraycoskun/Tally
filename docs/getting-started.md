@@ -30,7 +30,7 @@ Vite proxies `/api` to `http://127.0.0.1:3000` in development, so the PWA calls 
 
 | URL | Screen |
 | --- | --- |
-| `/` | Public landing page with app preview, features and PWA install guidance |
+| `/` | Public landing page with an interactive today demo, feature overview and PWA/iOS install guidance |
 | `/app` | Habit home: Last 7 Days, Today quick-complete row, habit cards with compact grids, overall activity |
 | `/app/habits/:id` | Habit detail: stats, behavior curve, reminder summary, activity grid, recent activity, edit/delete |
 | `/app/stats` | Statistics dashboard |
@@ -94,7 +94,7 @@ Remove `-only-testing:TallyTests` to also run the XCUITest UI suite. Regenerate 
    - **Android / desktop (Chrome or Edge):** browser menu then **Install app** or **Add to Home screen**.
 4. Launch Tally from the home screen. Data is stored in IndexedDB in that browser profile.
 
-The landing page handles the browser `beforeinstallprompt` event when available and otherwise shows browser-specific installation steps.
+The landing page's hero **Install app** button calls the browser `beforeinstallprompt` prompt when available and otherwise scrolls to the **Get the app** section. The PWA tile there shows browser-specific installation steps when no native prompt is available.
 
 ## Native iOS installation
 

@@ -162,6 +162,6 @@ The release workflow validates that the tag matches `ios-v<major>.<minor>.<patch
 | Reminder delivery | Permission and stored settings; no durable scheduling | Local notifications with single or periodic schedules |
 | Sync account UI | Yes (auth only) | No; local-only app |
 | Offline behavior | Service worker app shell and IndexedDB | Fully offline SwiftData app |
-| Landing page | `/` with product overview, install cards, capability groups and screenshot gallery | Not applicable |
+| Landing page | `/` with interactive demo, manifesto, bento features and PWA/iOS install options | Not applicable |
 | Widgets, Siri/App Intents, APNs | Not applicable | Not included in free-signed build |
 | Distribution | HTTPS-hosted PWA | Unsigned IPA via AltStore/SideStore, seven-day refresh |

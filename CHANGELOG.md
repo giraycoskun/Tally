@@ -11,9 +11,10 @@ The project follows semantic versioning. Web/server releases use tags named
 
 ### Added
 
-- Product landing page at `/` modeled on the Hubblarr landing page: hero
-  overview, PWA and AltStore install cards, local-first flow, grouped
-  capability overview, rotating screenshot gallery and technical docs links.
+- Original product landing page at `/` with the "Show up. Watch it add up."
+  headline, an interactive today check-in demo, manifesto facts, a bento
+  feature grid with CSS/SVG visuals, PWA and AltStore install options with
+  source URL copy, a phone mockup and technical docs links.
 
 ### Changed
 

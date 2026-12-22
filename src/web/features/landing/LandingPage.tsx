@@ -1,41 +1,33 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import {
   AlarmClock,
   ArrowRight,
-  ArrowUpDown,
   ArrowUpRight,
-  BarChart3,
   BookOpen,
-  CalendarCheck,
+  Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
+  Copy,
   Download,
-  Flame,
   Github,
   LayoutGrid,
-  Linkedin,
-  Mail,
-  Moon,
   Palette,
-  Pause,
-  Play,
+  Plus,
   Server,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Target,
   TrendingUp,
-  Trophy
+  WifiOff
 } from "lucide-react";
+import { SymbolIcon } from "../../components/SymbolIcon";
+import { themes } from "../../theme/theme";
 
 const GITHUB_URL = "https://github.com/giraycoskun/Tally";
-const LINKEDIN_URL = "https://www.linkedin.com/in/giraycoskun/";
-const EMAIL_URL = "mailto:feedback@tally.app";
 const DOCS_URL = "https://giraycoskun.github.io/Tally/";
 const PWA_DOCS_URL = "https://giraycoskun.github.io/Tally/web-pwa/";
 const IOS_DOCS_URL = "https://giraycoskun.github.io/Tally/native-ios/";
-const DEPLOY_DOCS_URL = "https://giraycoskun.github.io/Tally/deployment/";
 const ALTSTORE_SOURCE_URL = "https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json";
 const RELEASES_URL = "https://github.com/giraycoskun/Tally/releases";
 
@@ -96,244 +88,135 @@ function useInstallPrompt() {
   return { canInstall: Boolean(installEvent), isInstalled, promptInstall };
 }
 
-const GALLERY_SHOTS = [
-  {
-    id: "pwa-home",
-    kicker: "Installable PWA",
-    title: "Your routines at a glance",
-    description:
-      "Last 7 Days, quick complete, habit cards and contribution grids in one calm, local-first home screen.",
-    image: "/screenshots/web-home.webp",
-    alt: "Tally PWA home screen showing Last 7 Days, Today quick-complete buttons and habit cards with contribution grids"
-  },
-  {
-    id: "pwa-stats",
-    kicker: "Installable PWA",
-    title: "Patterns you can actually see",
-    description:
-      "Completion rates, streaks, weekly totals and overall consistency from your on-device history.",
-    image: "/screenshots/web-stats.webp",
-    alt: "Tally PWA statistics screen with six summary cards and the This Week chart"
-  },
-  {
-    id: "pwa-detail",
-    kicker: "Installable PWA",
-    title: "Every day adds up",
-    description:
-      "Habit detail brings streaks, completion rate, multi-count targets and the behavior curve together.",
-    image: "/screenshots/web-detail.webp",
-    alt: "Tally PWA habit detail screen for Read 20 pages showing streak, completion rate and behavior curve"
-  },
-  {
-    id: "ios-home",
-    kicker: "Native iOS",
-    title: "A calm home screen on iPhone",
-    description:
-      "The SwiftUI app keeps the same Today panel, Last 7 Days summary and habit cards on device with SwiftData.",
-    image: "/screenshots/ios-home.png",
-    alt: "Tally native iOS home screen showing habits and daily progress"
-  },
-  {
-    id: "ios-stats",
-    kicker: "SwiftUI · AltStore",
-    title: "The same insights, natively",
-    description:
-      "Statistics, contribution grids, themes and a day boundary shared with the web app, installed through AltStore.",
-    image: "/screenshots/ios-stats.png",
-    alt: "Tally native iOS statistics screen showing overview cards, weekly chart and rankings"
-  }
+const DEMO_HABITS = [
+  { id: "read", name: "Read 20 pages", icon: "book.fill", color: "#b9a6ff" },
+  { id: "move", name: "Exercise", icon: "dumbbell.fill", color: "#7ce7b2" },
+  { id: "water", name: "Hydrate", icon: "drop.fill", color: "#67dff4" }
+] as const;
+
+const PAST_WEEK = [
+  { day: "M", done: [true, true, true] },
+  { day: "T", done: [true, true, false] },
+  { day: "W", done: [true, true, true] },
+  { day: "T", done: [true, false, false] },
+  { day: "F", done: [true, true, true] },
+  { day: "S", done: [false, true, true] }
 ];
 
-function ScreenshotGallery() {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
+function HabitDemo() {
+  const [completed, setCompleted] = useState<Set<string>>(() => new Set(["read", "water"]));
+  const doneCount = completed.size;
 
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
+  const toggle = (habitId: string) => {
+    setCompleted((current) => {
+      const next = new Set(current);
+      if (next.has(habitId)) next.delete(habitId);
+      else next.add(habitId);
+      return next;
+    });
+  };
 
-  useEffect(() => {
-    if (reducedMotion || paused || hovered || focused) return;
-    const timer = window.setTimeout(() => {
-      setIndex((current) => (current + 1) % GALLERY_SHOTS.length);
-    }, 5200);
-    return () => window.clearTimeout(timer);
-  }, [focused, hovered, index, paused, reducedMotion]);
-
-  const select = (next: number) => setIndex((next + GALLERY_SHOTS.length) % GALLERY_SHOTS.length);
-  const current = GALLERY_SHOTS[index];
+  const message =
+    doneCount === 3
+      ? "Today is tallied. That's how it adds up."
+      : doneCount === 2
+        ? "Almost there. One small win to go."
+        : doneCount === 1
+          ? "One down. The day has momentum."
+          : "Start with the smallest version.";
+  const weekTotal = PAST_WEEK.reduce((sum, day) => sum + day.done.filter(Boolean).length, 0) + doneCount;
 
   return (
-    <section className="landing-gallery" aria-labelledby="screenshots-heading">
-      <div className="landing-section-head">
+    <div className="hero-demo-card">
+      <div className="demo-topline">
         <div>
-          <p className="eyebrow">Screenshots</p>
-          <h2 id="screenshots-heading">A closer look at Tally.</h2>
+          <span className="demo-eyebrow">Interactive demo</span>
+          <h2>Today</h2>
         </div>
-        <p className="landing-gallery-intro">
-          One local-first habit model, two clients. Browse the PWA and native iOS app as they rotate.
-        </p>
+        <span className="demo-count">{doneCount}/3 done</span>
       </div>
 
-      <div
-        className="landing-gallery-layout"
-        role="region"
-        aria-roledescription="carousel"
-        aria-label="Tally screenshots"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocusCapture={() => setFocused(true)}
-        onBlurCapture={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
-        }}
-      >
-        <div className="landing-gallery-stage">
-          <div className="landing-gallery-frame">
-            <div className="landing-gallery-viewport">
-              {GALLERY_SHOTS.map((shot, shotIndex) => (
-                <div
-                  key={shot.id}
-                  className={`landing-gallery-slide ${shotIndex === index ? "is-active" : ""}`}
-                  role="group"
-                  aria-roledescription="slide"
-                  aria-label={`${shotIndex + 1} of ${GALLERY_SHOTS.length}: ${shot.title}`}
-                  aria-hidden={shotIndex !== index}
-                >
-                  <img src={shot.image} alt={shot.alt} decoding="async" />
-                </div>
+      <div className="demo-habits">
+        {DEMO_HABITS.map((habit) => {
+          const isDone = completed.has(habit.id);
+          return (
+            <button
+              key={habit.id}
+              type="button"
+              className={`demo-habit ${isDone ? "is-done" : ""}`}
+              aria-pressed={isDone}
+              onClick={() => toggle(habit.id)}
+              style={{ "--habit-color": habit.color } as CSSProperties}
+            >
+              <span className="demo-habit-icon">
+                <SymbolIcon name={habit.icon} size={18} />
+              </span>
+              <span className="demo-habit-label">{habit.name}</span>
+              <span className="demo-habit-check" aria-hidden="true">
+                {isDone ? <Check size={15} /> : <Plus size={15} />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="demo-week" aria-hidden="true">
+        {PAST_WEEK.map((day, dayIndex) => (
+          <div className="demo-day" key={`${day.day}-${dayIndex}`}>
+            <span className="demo-day-cells">
+              {day.done.map((isFilled, rowIndex) => (
+                <i
+                  key={rowIndex}
+                  className={isFilled ? "is-filled" : ""}
+                  style={{ "--habit-color": DEMO_HABITS[rowIndex].color } as CSSProperties}
+                />
               ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="landing-gallery-copy">
-          <div className="landing-gallery-topline">
-            <span className="landing-gallery-counter">
-              {String(index + 1).padStart(2, "0")}
-              <em>/ {String(GALLERY_SHOTS.length).padStart(2, "0")}</em>
             </span>
-            <div className="landing-gallery-controls">
-              <button
-                type="button"
-                className="landing-gallery-control"
-                onClick={() => select(index - 1)}
-                aria-label="Previous screenshot"
-              >
-                <ChevronLeft size={19} aria-hidden="true" />
-              </button>
-              {!reducedMotion ? (
-                <button
-                  type="button"
-                  className="landing-gallery-control"
-                  onClick={() => setPaused((value) => !value)}
-                  aria-label={paused ? "Resume automatic gallery" : "Pause automatic gallery"}
-                  aria-pressed={paused}
-                >
-                  {paused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="landing-gallery-control"
-                onClick={() => select(index + 1)}
-                aria-label="Next screenshot"
-              >
-                <ChevronRight size={19} aria-hidden="true" />
-              </button>
-            </div>
+            <small>{day.day}</small>
           </div>
-
-          <div
-            className="landing-gallery-text"
-            aria-live={paused || reducedMotion ? "polite" : "off"}
-            aria-atomic="true"
-          >
-            <span className="landing-gallery-kicker">{current.kicker}</span>
-            <h3>{current.title}</h3>
-            <p>{current.description}</p>
-          </div>
-
-          <div className="landing-gallery-thumbs" role="group" aria-label="Choose a screenshot">
-            {GALLERY_SHOTS.map((shot, shotIndex) => (
-              <button
-                key={shot.id}
-                type="button"
-                className={`landing-gallery-thumb ${shotIndex === index ? "is-active" : ""}`}
-                onClick={() => select(shotIndex)}
-                aria-label={`Show ${shot.title}`}
-                aria-pressed={shotIndex === index}
-              >
-                <img src={shot.image} alt="" decoding="async" />
-              </button>
+        ))}
+        <div className="demo-day is-today">
+          <span className="demo-day-cells">
+            {DEMO_HABITS.map((habit) => (
+              <i
+                key={habit.id}
+                className={completed.has(habit.id) ? "is-filled" : ""}
+                style={{ "--habit-color": habit.color } as CSSProperties}
+              />
             ))}
-          </div>
+          </span>
+          <small>S</small>
         </div>
       </div>
-    </section>
+
+      <div className="demo-footer">
+        <span className="demo-message" aria-live="polite">
+          <Sparkles size={14} aria-hidden="true" /> {message}
+        </span>
+        <span className="demo-total">{weekTotal}/21 this week</span>
+      </div>
+    </div>
   );
 }
 
-const CAPABILITY_GROUPS = [
-  {
-    id: "tracking",
-    title: "Tracking",
-    description: "Daily routines and weekly targets, recorded in seconds.",
-    icon: CheckCircle2,
-    items: [
-      { icon: CheckCircle2, name: "Daily & weekly habits", description: "Single check-ins, up to 12 daily reps, or weekly targets." },
-      { icon: Target, name: "Flexible targets", description: "Multi-count daily goals and 1 to 6 times per week." },
-      { icon: CalendarCheck, name: "Quick complete", description: "Check off habits from Today or any habit card." },
-      { icon: ArrowUpDown, name: "Custom ordering", description: "Move habits up or down; order persists on device." }
-    ]
-  },
-  {
-    id: "insights",
-    title: "Insights",
-    description: "Patterns, streaks and momentum without a cluttered dashboard.",
-    icon: BarChart3,
-    items: [
-      { icon: LayoutGrid, name: "Contribution grids", description: "GitHub-style activity grids with tappable past days." },
-      { icon: Flame, name: "Streaks", description: "Current and longest daily or weekly streaks." },
-      { icon: TrendingUp, name: "Behavior curve", description: "Ideal, actual and projected strength lines." },
-      { icon: Trophy, name: "Rankings & stats", description: "Completion rate, weekly chart and overall activity." }
-    ]
-  },
-  {
-    id: "personalization",
-    title: "Personalization",
-    description: "Make Tally fit your day and the way you like to track.",
-    icon: Palette,
-    items: [
-      { icon: Palette, name: "Five matte themes", description: "Purple, Blue, Green, Orange and Teal." },
-      { icon: Moon, name: "Day boundary", description: "Start the day at midnight or up to 6 AM." },
-      { icon: AlarmClock, name: "Reminder windows", description: "Once-a-day times or periodic intervals." },
-      { icon: Download, name: "JSON export & import", description: "Back up or move data between web and iOS." }
-    ]
-  },
-  {
-    id: "platform",
-    title: "Platform",
-    description: "A local-first PWA and native app with optional sync auth.",
-    icon: Smartphone,
-    items: [
-      { icon: LayoutGrid, name: "Installable PWA", description: "Standalone window, home-screen icon and offline shell." },
-      { icon: Smartphone, name: "Native iOS app", description: "SwiftUI and SwiftData for iOS 17+ via AltStore." },
-      { icon: Server, name: "Optional sync auth", description: "Create or connect an account on your own server." },
-      { icon: ShieldCheck, name: "Local by design", description: "IndexedDB or SwiftData; no vendor account." }
-    ]
-  }
-];
+const BENTO_GRID_COLUMNS = Array.from({ length: 15 }, (_, col) =>
+  Array.from({ length: 7 }, (_, row) => {
+    if (col === 14 && row === 6) return 3;
+    const score = (col * 5 + row * 3 + ((col * row) % 4)) % 7;
+    if (score <= 1) return 0;
+    if (score <= 3) return 1;
+    if (score <= 5) return 2;
+    return 3;
+  })
+);
 
 export function LandingPage() {
   const { canInstall, isInstalled, promptInstall } = useInstallPrompt();
   const [installHint, setInstallHint] = useState<string | null>(null);
+  const [copiedSource, setCopiedSource] = useState(false);
+  const copyTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
   function installHelpMessage() {
     return isAppleMobile()
@@ -356,308 +239,480 @@ export function LandingPage() {
       void handleInstall();
       return;
     }
-    document.getElementById("install-options")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("get")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function copySource() {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(ALTSTORE_SOURCE_URL);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      const textarea = document.createElement("textarea");
+      textarea.value = ALTSTORE_SOURCE_URL;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      }
+      textarea.remove();
+    }
+    if (copied) {
+      setCopiedSource(true);
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopiedSource(false), 2000);
+    } else {
+      setCopiedSource(false);
+    }
   }
 
   return (
-    <div className="landing-shell">
-      <div className="landing-inner">
-        <header className="landing-top">
-          <div className="landing-brand">
-            <img src="/pwa-192.png" alt="" width={46} height={46} />
+    <div className="tally-landing">
+      <header className="site-header">
+        <div className="section-container header-inner">
+          <Link to="/" className="site-brand" aria-label="Tally home">
+            <img src="/pwa-192.png" alt="" width={36} height={36} />
             <span>Tally</span>
-          </div>
-          <div className="landing-top-meta">
-            <span className="landing-version">v{__APP_VERSION__}</span>
-            <a className="landing-docs-link" href={DOCS_URL} target="_blank" rel="noreferrer">
-              <BookOpen size={16} aria-hidden="true" />
-              <span>Go to Technical Docs</span>
-              <ArrowUpRight size={13} aria-hidden="true" />
+          </Link>
+          <nav className="site-nav" aria-label="Primary navigation">
+            <a href="#why">Why Tally</a>
+            <a href="#features">Features</a>
+            <a href="#get">Get the app</a>
+            <a href={DOCS_URL} target="_blank" rel="noreferrer">
+              Docs <ArrowUpRight size={13} aria-hidden="true" />
             </a>
-          </div>
-        </header>
-
-        <main className="landing-hero">
-          <div className="landing-eyebrow-row">
-            <p className="eyebrow">Local-first habit tracker</p>
-            <span className="landing-tag">Free &amp; open source</span>
-          </div>
-          <h1>A clear view of your daily habits.</h1>
-          <p className="landing-lede">
-            Tally is a local-first habit tracker for daily and weekly routines. It turns check-ins into
-            GitHub-style contribution grids, streaks and honest statistics, with an installable web app
-            (PWA) and a native SwiftUI iOS app that share the same habit model and JSON export format.
-          </p>
-
-          <div className="landing-actions">
-            <Link to="/app" className="landing-button landing-button-primary">
-              Open Tally <ArrowRight size={18} aria-hidden="true" />
+          </nav>
+          <div className="header-actions">
+            <a className="header-icon" href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="Tally on GitHub">
+              <Github size={19} aria-hidden="true" />
+            </a>
+            <Link to="/app" className="btn btn-primary btn-header">
+              Open app <ArrowRight size={15} aria-hidden="true" />
             </Link>
-            {!isInstalled ? (
-              <button type="button" className="landing-button landing-button-secondary" onClick={handleHeroInstall}>
-                <Download size={17} aria-hidden="true" /> Install app
-              </button>
-            ) : (
-              <span className="landing-installed-badge">
-                <CheckCircle2 size={16} aria-hidden="true" /> Installed on this device
-              </span>
-            )}
-            <a className="landing-button landing-button-secondary" href={DEPLOY_DOCS_URL} target="_blank" rel="noreferrer">
-              <Server size={17} aria-hidden="true" /> Self host
-            </a>
           </div>
+        </div>
+      </header>
 
-          <div className="landing-features">
-            <div>
-              <ShieldCheck size={20} aria-hidden="true" />
-              <strong>Local-first by default</strong>
-              <span>Habits and history live in your browser or on your device.</span>
-            </div>
-            <div>
-              <Target size={20} aria-hidden="true" />
-              <strong>Daily and weekly goals</strong>
-              <span>Multi-count daily targets, weekly targets, streaks and grids.</span>
-            </div>
-            <div>
-              <BarChart3 size={20} aria-hidden="true" />
-              <strong>Progress you can read</strong>
-              <span>Completion rates, rankings and a behavior strength curve.</span>
-            </div>
-            <div>
-              <Smartphone size={20} aria-hidden="true" />
-              <strong>PWA + native iOS</strong>
-              <span>Install the web app or sideload the SwiftUI client with AltStore.</span>
-            </div>
-          </div>
-        </main>
-
-        <section className="landing-clients" id="install-options" aria-labelledby="install-options-heading">
-          <div className="landing-section-head">
-            <div>
-              <p className="eyebrow">Two clients, one habit model</p>
-              <h2 id="install-options-heading">Install the PWA or go native with AltStore.</h2>
-            </div>
-            <a className="landing-docs-link" href={IOS_DOCS_URL} target="_blank" rel="noreferrer">
-              <BookOpen size={16} aria-hidden="true" />
-              <span>iOS setup guide</span>
-              <ArrowUpRight size={13} aria-hidden="true" />
-            </a>
-          </div>
-
-          <div className="landing-client-grid">
-            <article className="landing-client-card">
-              <div className="landing-client-head">
-                <span className="landing-client-icon">
-                  <Smartphone size={20} aria-hidden="true" />
-                </span>
-                <div>
-                  <span className="landing-client-kicker">Web app · fastest setup</span>
-                  <h3>Installable PWA</h3>
-                </div>
-              </div>
-              <p>
-                Open this HTTPS URL in Safari or Chrome, choose Install app or Add to Home Screen, and
-                launch Tally in its own standalone window. The service worker precaches the app shell so
-                your habits open offline.
+      <main>
+        <section className="hero" aria-labelledby="hero-heading">
+          <div className="section-container hero-inner">
+            <div className="hero-copy">
+              <p className="hero-eyebrow">The calm habit tracker</p>
+              <h1 id="hero-heading">
+                Show up.
+                <em>Watch it add up.</em>
+              </h1>
+              <p className="hero-lede">
+                Tally turns small check-ins into a pattern you can actually see. Track daily and weekly habits
+                with contribution grids, streaks and honest statistics, all on your own device.
               </p>
-              <ol className="landing-client-steps">
-                <li>Open the Tally landing page in your browser.</li>
-                <li>Choose Install app, or Add to Home Screen on iPhone and iPad.</li>
-                <li>Launch Tally from the Home Screen.</li>
-              </ol>
-              {installHint ? (
-                <p className="landing-install-hint" role="status">
-                  {installHint}
-                </p>
-              ) : null}
-              <div className="landing-client-links">
-                {isInstalled ? (
-                  <span className="landing-installed-badge">
-                    <CheckCircle2 size={15} aria-hidden="true" /> Installed on this device
-                  </span>
-                ) : (
-                  <button type="button" className="landing-link-button" onClick={() => void handleInstall()}>
-                    <Download size={15} aria-hidden="true" /> Install Tally
+              <div className="hero-actions">
+                <Link to="/app" className="btn btn-primary">
+                  Start tracking <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+                {!isInstalled ? (
+                  <button type="button" className="btn btn-secondary" onClick={handleHeroInstall}>
+                    <Download size={17} aria-hidden="true" /> Install app
                   </button>
+                ) : (
+                  <span className="installed-badge">
+                    <CheckCircle2 size={16} aria-hidden="true" /> Installed on this device
+                  </span>
                 )}
-                <a href={PWA_DOCS_URL} target="_blank" rel="noreferrer">
-                  PWA setup guide <ArrowUpRight size={13} aria-hidden="true" />
-                </a>
               </div>
-            </article>
+              <ul className="hero-trust">
+                <li>
+                  <ShieldCheck size={15} aria-hidden="true" /> No account required
+                </li>
+                <li>
+                  <WifiOff size={15} aria-hidden="true" /> Works offline
+                </li>
+                <li>
+                  <Github size={15} aria-hidden="true" /> Open source · MIT
+                </li>
+              </ul>
+            </div>
 
-            <article className="landing-client-card landing-client-card-ios">
-              <div className="landing-client-head">
-                <span className="landing-client-icon landing-client-icon-ios">
-                  <Download size={20} aria-hidden="true" />
+            <div className="hero-visual">
+              <HabitDemo />
+            </div>
+          </div>
+        </section>
+
+        <section className="manifesto" id="why" aria-labelledby="why-heading">
+          <div className="section-container manifesto-inner">
+            <p className="section-kicker">Why Tally</p>
+            <h2 id="why-heading">
+              Most trackers count streaks.
+              <br />
+              <em>We help you notice the days you show up.</em>
+            </h2>
+            <p className="manifesto-lede">
+              No guilt mechanics, no leaderboards and no account wall. Just a quiet place to mark what matters
+              and watch the pattern build, one ordinary day at a time.
+            </p>
+            <div className="manifesto-facts">
+              <div>
+                <strong>0</strong>
+                <span>accounts required</span>
+              </div>
+              <div>
+                <strong>100%</strong>
+                <span>on-device data</span>
+              </div>
+              <div>
+                <strong>2</strong>
+                <span>clients, one model</span>
+              </div>
+              <div>
+                <strong>5</strong>
+                <span>matte themes</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="bento-section" id="features" aria-labelledby="features-heading">
+          <div className="section-container">
+            <div className="section-heading">
+              <p className="section-kicker">Built for consistency</p>
+              <h2 id="features-heading">
+                A complete habit loop,
+                <br />
+                <em>without the clutter.</em>
+              </h2>
+            </div>
+
+            <div className="bento-grid">
+              <article className="bento-card bento-card--grid">
+                <span className="bento-tag">
+                  <LayoutGrid size={14} aria-hidden="true" /> Contribution grids
                 </span>
-                <div>
-                  <span className="landing-client-kicker">Native SwiftUI · self-signed alternative</span>
-                  <h3>iOS via AltStore</h3>
+                <h3>Every day leaves a mark.</h3>
+                <p>
+                  Each habit gets a GitHub-style activity grid. Tap any past day to adjust it and watch
+                  consistency fill in, one square at a time.
+                </p>
+                <div className="bento-grid-visual" aria-hidden="true">
+                  {BENTO_GRID_COLUMNS.map((column, columnIndex) => (
+                    <div className="bento-grid-col" key={columnIndex}>
+                      {column.map((level, rowIndex) => (
+                        <span className="bento-grid-cell" data-level={level} key={rowIndex} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </article>
+
+              <article className="bento-card bento-card--curve">
+                <div className="bento-card-head">
+                  <span className="bento-tag">
+                    <TrendingUp size={14} aria-hidden="true" /> Behavior strength
+                  </span>
+                  <strong className="bento-stat">86%</strong>
+                </div>
+                <h3>Momentum you can read.</h3>
+                <p>Ideal, actual and projected strength lines show whether a habit is forming, fading or holding steady.</p>
+                <svg
+                  className="bento-curve"
+                  viewBox="0 0 280 128"
+                  role="img"
+                  aria-label="Behavior strength curve showing ideal, actual and projected lines rising over time"
+                >
+                  <defs>
+                    <linearGradient id="bento-curve-fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#b9a6ff" stopOpacity="0.35" />
+                      <stop offset="100%" stopColor="#b9a6ff" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  {[22, 48, 74, 100].map((y) => (
+                    <line key={y} x1="0" y1={y} x2="280" y2={y} stroke="rgba(255,255,255,.07)" strokeDasharray="3 5" />
+                  ))}
+                  <path
+                    d="M0 112 C30 106 44 99 66 93 C90 86 104 78 126 69 C148 60 164 46 190 38 C210 32 224 29 240 27"
+                    fill="none"
+                    stroke="rgba(255,255,255,.22)"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 5"
+                  />
+                  <path
+                    d="M0 122 C24 118 36 111 56 108 C78 104 88 93 108 89 C128 85 140 73 158 65 C176 57 190 55 208 45 C224 37 238 31 256 25 L280 19 L280 128 L0 128 Z"
+                    fill="url(#bento-curve-fill)"
+                  />
+                  <path
+                    d="M0 122 C24 118 36 111 56 108 C78 104 88 93 108 89 C128 85 140 73 158 65 C176 57 190 55 208 45 C224 37 238 31 256 25"
+                    fill="none"
+                    stroke="#b9a6ff"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M256 25 C264 23 272 21 280 19"
+                    fill="none"
+                    stroke="#7ce7b2"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeDasharray="5 5"
+                  />
+                  <circle cx="256" cy="25" r="4.5" fill="#f8f4ff" stroke="#b9a6ff" strokeWidth="2.5" />
+                </svg>
+                <div className="bento-curve-labels" aria-hidden="true">
+                  <span>Day 1</span>
+                  <span>Today</span>
+                  <span>+14 days</span>
+                </div>
+              </article>
+
+              <article className="bento-card bento-card--goals">
+                <span className="bento-tag">
+                  <Target size={14} aria-hidden="true" /> Daily &amp; weekly
+                </span>
+                <h3>Goals that flex with real life.</h3>
+                <p>One check-in, a multi-step daily target or a weekly goal from one to six times per week.</p>
+                <div className="bento-goals">
+                  <div className="bento-goal">
+                    <span className="bento-goal-icon bento-goal-icon--cyan">
+                      <SymbolIcon name="drop.fill" size={17} />
+                    </span>
+                    <div className="bento-goal-copy">
+                      <strong>Hydrate</strong>
+                      <span>2 of 2 today</span>
+                    </div>
+                    <span className="bento-goal-bar" aria-hidden="true">
+                      <i />
+                    </span>
+                  </div>
+                  <div className="bento-goal">
+                    <span className="bento-goal-icon bento-goal-icon--mint">
+                      <SymbolIcon name="dumbbell.fill" size={17} />
+                    </span>
+                    <div className="bento-goal-copy">
+                      <strong>Exercise</strong>
+                      <span>2 of 3 this week</span>
+                    </div>
+                    <span className="bento-goal-dots" aria-hidden="true">
+                      <i className="is-filled" />
+                      <i className="is-filled" />
+                      <i />
+                    </span>
+                  </div>
+                </div>
+              </article>
+
+              <article className="bento-card bento-card--themes">
+                <span className="bento-tag">
+                  <Palette size={14} aria-hidden="true" /> Your rhythm
+                </span>
+                <h3>Make the space yours.</h3>
+                <p>Pick one of five matte themes and move the day boundary from midnight to 6 AM.</p>
+                <div className="bento-themes">
+                  <div className="bento-theme-row" role="img" aria-label="Five matte themes: Purple, Blue, Green, Orange and Teal">
+                    {Object.entries(themes).map(([name, vars]) => (
+                      <span
+                        aria-hidden="true"
+                        className={`bento-theme-swatch ${name === "Purple" ? "is-active" : ""}`}
+                        key={name}
+                        style={{ backgroundColor: vars["--primary"] }}
+                      />
+                    ))}
+                  </div>
+                  <div className="bento-boundary">
+                    <AlarmClock size={16} aria-hidden="true" />
+                    <div>
+                      <strong>Day starts at 4:00 AM</strong>
+                      <span>Late-night check-ins count for yesterday.</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article className="bento-card bento-card--data">
+                <span className="bento-tag">
+                  <ShieldCheck size={14} aria-hidden="true" /> Local-first
+                </span>
+                <h3>Your data stays on your device.</h3>
+                <p>
+                  Habits live in IndexedDB on the web and SwiftData on iOS. Export or import JSON anytime,
+                  and use the optional self-hosted server for account auth only.
+                </p>
+                <div className="bento-chips">
+                  <span>
+                    <ShieldCheck size={14} aria-hidden="true" /> On-device storage
+                  </span>
+                  <span>
+                    <Download size={14} aria-hidden="true" /> JSON export &amp; import
+                  </span>
+                  <span>
+                    <Server size={14} aria-hidden="true" /> Optional sync auth
+                  </span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section className="get-section" id="get" aria-labelledby="get-heading">
+          <div className="section-container">
+            <div className="get-shell">
+              <div className="get-copy">
+                <p className="section-kicker">Take Tally with you</p>
+                <h2 id="get-heading">
+                  Keep it close,
+                  <br />
+                  <em>on any screen.</em>
+                </h2>
+                <p className="section-lede">
+                  Use Tally in the browser, install it as an app for offline access, or sideload the native
+                  SwiftUI client through AltStore. Both share the same habits, day boundary and JSON format.
+                </p>
+
+                <div className="get-options">
+                  <article className="get-option">
+                    <div className="get-option-head">
+                      <span className="get-option-icon">
+                        <Smartphone size={19} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h3>Installable PWA</h3>
+                        <p>Standalone window · offline shell · home-screen icon</p>
+                      </div>
+                    </div>
+                    <div className="get-option-actions">
+                      {isInstalled ? (
+                        <span className="installed-badge">
+                          <CheckCircle2 size={15} aria-hidden="true" /> Installed on this device
+                        </span>
+                      ) : (
+                        <button type="button" className="btn btn-primary btn-small" onClick={() => void handleInstall()}>
+                          <Download size={16} aria-hidden="true" /> Install Tally
+                        </button>
+                      )}
+                      <a className="text-link" href={PWA_DOCS_URL} target="_blank" rel="noreferrer">
+                        PWA guide <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                    </div>
+                    {installHint ? (
+                      <p className="get-hint" role="status">
+                        {installHint}
+                      </p>
+                    ) : null}
+                  </article>
+
+                  <article className="get-option">
+                    <div className="get-option-head">
+                      <span className="get-option-icon get-option-icon-ios">
+                        <Download size={19} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h3>Native iOS via AltStore</h3>
+                        <p>SwiftUI · SwiftData · local reminders · iOS 17+</p>
+                      </div>
+                    </div>
+                    <div className="get-source">
+                      <code>
+                        https://raw.githubusercontent.com/<wbr />giraycoskun/Tally/<wbr />main/ios/<wbr />altstore.json
+                      </code>
+                      <button
+                        type="button"
+                        className="copy-button"
+                        onClick={() => void copySource()}
+                        aria-label="Copy AltStore source URL"
+                      >
+                        {copiedSource ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                        <span>{copiedSource ? "Copied" : "Copy"}</span>
+                      </button>
+                    </div>
+                    <div className="get-option-actions">
+                      <a className="text-link" href={ALTSTORE_SOURCE_URL} target="_blank" rel="noreferrer">
+                        Source JSON <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                      <a className="text-link" href={RELEASES_URL} target="_blank" rel="noreferrer">
+                        Download IPA <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                      <a className="text-link" href={IOS_DOCS_URL} target="_blank" rel="noreferrer">
+                        iOS guide <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                    </div>
+                  </article>
                 </div>
               </div>
-              <p>
-                Prefer a native app? Add the Tally source to AltStore or SideStore, then install the
-                unsigned IPA signed with your own Apple ID. No paid Apple Developer account is required.
-                Local reminders, SwiftData storage, contribution grids and the same JSON export format are
-                included.
-              </p>
-              <div className="landing-source-block">
-                <span>AltStore / SideStore source URL</span>
-                <code>https://raw.githubusercontent.com/<wbr />giraycoskun/Tally/<wbr />main/ios/<wbr />altstore.json</code>
-              </div>
-              <div className="landing-client-links">
-                <a href={ALTSTORE_SOURCE_URL} target="_blank" rel="noreferrer">
-                  Open source JSON <ArrowUpRight size={13} aria-hidden="true" />
-                </a>
-                <a href={RELEASES_URL} target="_blank" rel="noreferrer">
-                  Download Tally.ipa <ArrowUpRight size={13} aria-hidden="true" />
-                </a>
-                <a href={IOS_DOCS_URL} target="_blank" rel="noreferrer">
-                  AltStore and self-signing guide <ArrowUpRight size={13} aria-hidden="true" />
-                </a>
-              </div>
-            </article>
-          </div>
 
-          <div className="landing-flow" aria-label="PWA and AltStore installation alternatives">
-            <div className="landing-flow-lane">
-              <div className="landing-flow-lane-head">
-                <span className="landing-flow-tag">PWA</span>
-                <strong>Browser install</strong>
-              </div>
-              <div className="landing-flow-track">
-                <span className="landing-flow-node">Tally HTTPS URL</span>
-                <span className="landing-flow-arrow" aria-hidden="true">→</span>
-                <span className="landing-flow-node">Install app or Add to Home Screen</span>
-                <span className="landing-flow-arrow" aria-hidden="true">→</span>
-                <span className="landing-flow-node landing-flow-node-accent">Installed PWA</span>
+              <div className="get-visual" aria-hidden="true">
+                <div className="phone-shell">
+                  <img src="/screenshots/ios-home.png" alt="" decoding="async" />
+                </div>
+                <div className="get-float-badge">
+                  <ShieldCheck size={16} aria-hidden="true" /> Local-first on every screen
+                </div>
               </div>
             </div>
-            <div className="landing-flow-lane">
-              <div className="landing-flow-lane-head">
-                <span className="landing-flow-tag landing-flow-tag-ios">iOS alternative</span>
-                <strong>AltStore self-signing</strong>
-              </div>
-              <div className="landing-flow-track">
-                <span className="landing-flow-node">AltStore source</span>
-                <span className="landing-flow-arrow" aria-hidden="true">→</span>
-                <span className="landing-flow-node">Unsigned IPA</span>
-                <span className="landing-flow-arrow" aria-hidden="true">→</span>
-                <span className="landing-flow-node">Own Apple ID</span>
-                <span className="landing-flow-arrow" aria-hidden="true">→</span>
-                <span className="landing-flow-node landing-flow-node-accent">Native iOS app</span>
-              </div>
-            </div>
-            <div className="landing-flow-merge">
-              <span aria-hidden="true">↓</span>
-              <span>Both clients share one habit model, day-boundary rules and JSON export format</span>
-            </div>
-            <div className="landing-flow-gateway">
-              <ShieldCheck size={18} aria-hidden="true" />
-              <div>
-                <strong>On-device habit data</strong>
-                <span>IndexedDB on web · SwiftData on iOS</span>
-              </div>
-              <span className="landing-flow-arrow" aria-hidden="true">→</span>
-              <span className="landing-flow-services">
-                Optional sync auth server
+          </div>
+        </section>
+
+        <section className="final-section" aria-labelledby="final-heading">
+          <div className="section-container">
+            <div className="final-card">
+              <p className="section-kicker">Start small today</p>
+              <h2 id="final-heading">
+                One habit.
                 <br />
-                Fastify · SQLite · Argon2id
-              </span>
+                <em>One square at a time.</em>
+              </h2>
+              <p>Open Tally and pick the smallest version of a habit you want to keep.</p>
+              <div className="final-actions">
+                <Link to="/app" className="btn btn-primary">
+                  Open Tally <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+                <a className="btn btn-secondary" href={DOCS_URL} target="_blank" rel="noreferrer">
+                  <BookOpen size={17} aria-hidden="true" /> Read the docs
+                </a>
+              </div>
             </div>
           </div>
         </section>
+      </main>
 
-        <section className="landing-integrations" aria-labelledby="capabilities-heading">
-          <div className="landing-section-head">
+      <footer className="site-footer">
+        <div className="section-container footer-inner">
+          <div className="footer-brand">
+            <img src="/pwa-192.png" alt="" width={32} height={32} />
             <div>
-              <p className="eyebrow">Inside Tally</p>
-              <h2 id="capabilities-heading">Everything a habit needs, in one calm view.</h2>
+              <strong>Tally</strong>
+              <span>Show up. Watch it add up.</span>
             </div>
-            <Link className="landing-docs-link" to="/app">
-              <CheckCircle2 size={16} aria-hidden="true" />
-              <span>Open the app</span>
-              <ArrowUpRight size={13} aria-hidden="true" />
-            </Link>
           </div>
-
-          <div className="landing-integration-groups">
-            {CAPABILITY_GROUPS.map((group) => {
-              const GroupIcon = group.icon;
-              const headingId = `landing-group-${group.id}`;
-              return (
-                <section
-                  className={`landing-integration-group landing-group-${group.id}`}
-                  key={group.id}
-                  aria-labelledby={headingId}
-                >
-                  <div className="landing-integration-group-head">
-                    <span className="landing-group-icon">
-                      <GroupIcon size={18} aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 id={headingId}>{group.title}</h3>
-                      <p>{group.description}</p>
-                    </div>
-                    <span className="landing-integration-count" aria-hidden="true">
-                      {group.items.length}
-                    </span>
-                  </div>
-                  <div className="landing-integration-grid">
-                    {group.items.map((item) => {
-                      const ItemIcon = item.icon;
-                      return (
-                        <div className="landing-integration" key={item.name}>
-                          <span className="landing-item-icon">
-                            <ItemIcon size={20} aria-hidden="true" />
-                          </span>
-                          <div>
-                            <strong>{item.name}</strong>
-                            <span>{item.description}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
-            })}
+          <nav className="footer-links" aria-label="Footer navigation">
+            <a href="#why">Why Tally</a>
+            <a href="#features">Features</a>
+            <a href="#get">Get the app</a>
+            <a href={DOCS_URL} target="_blank" rel="noreferrer">
+              Technical docs
+            </a>
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+              <Github size={14} aria-hidden="true" /> GitHub
+            </a>
+          </nav>
+          <div className="footer-meta">
+            <span>© {new Date().getFullYear()} Giray Coşkun</span>
+            <span>v{__APP_VERSION__}</span>
+            <span>MIT License</span>
           </div>
-
-          <p className="landing-integration-note">
-            No account is required to track habits. The optional sync server in <code>src/server</code>{" "}
-            currently handles account authentication and sessions; habit data stays local and moves with
-            JSON export and import.
-          </p>
-        </section>
-
-        <ScreenshotGallery />
-
-        <footer className="landing-footer">
-          <div className="landing-footer-top">
-            <p>© {new Date().getFullYear()} Giray Coşkun</p>
-            <nav className="landing-footer-links" aria-label="Giray Coşkun links">
-              <a href={GITHUB_URL} target="_blank" rel="noreferrer">
-                <Github size={14} aria-hidden="true" /> GitHub
-              </a>
-              <a href={LINKEDIN_URL} target="_blank" rel="noreferrer">
-                <Linkedin size={14} aria-hidden="true" /> LinkedIn
-              </a>
-              <a href={EMAIL_URL}>
-                <Mail size={14} aria-hidden="true" /> Email
-              </a>
-              <a href={DOCS_URL} target="_blank" rel="noreferrer">
-                <BookOpen size={14} aria-hidden="true" /> Technical docs
-              </a>
-            </nav>
-          </div>
-          <p className="landing-footer-legal">
-            Tally is free, open-source software provided as-is, without warranty or liability. Your habit
-            data stays on your device unless you export or share it.
-          </p>
-        </footer>
-      </div>
+        </div>
+        <div className="section-container footer-legal">
+          Tally is free, open-source software provided as-is, without warranty or liability. Your habit data
+          stays on your device unless you export or share it.
+        </div>
+      </footer>
     </div>
   );
 }

@@ -10,7 +10,7 @@
 │   │   ├── components/           ContributionGrid, HabitForm, StatCard, SymbolIcon
 │   │   ├── features/
 │   │   │   ├── habits/           Home, habit cards, detail workflow
-│   │   │   ├── landing/          Landing page, live preview and install prompt
+│   │   │   ├── landing/          Landing page, interactive demo and install prompt
 │   │   │   ├── settings/         Settings, import/export, reset, sync account UI
 │   │   │   └── statistics/       Dashboard analytics
 │   │   ├── db/                   Dexie database and settings helpers
@@ -74,7 +74,7 @@ The React entry point (`src/web/main.tsx`) registers the service worker and moun
 
 | Path | Component | Notes |
 | --- | --- | --- |
-| `/` | `LandingPage` | Public product landing page: hero, PWA/iOS install cards, capability groups, screenshot gallery; no app bottom tabs |
+| `/` | `LandingPage` | Public product landing page: interactive demo, manifesto, bento features, PWA/iOS install options; no app bottom tabs |
 | `/app` | `HomeView` | Inside `.app-shell` with bottom navigation |
 | `/app/habits/:id` | Lazy `HabitDetailView` | Habit detail and editing |
 | `/app/stats` | Lazy `StatisticsView` | Dashboard analytics with Recharts |

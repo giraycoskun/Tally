@@ -27,7 +27,7 @@ flowchart TB
 
 | Part | Location | Stack | Responsibility |
 | --- | --- | --- | --- |
-| Web landing page | `src/web/features/landing/` | React + Vite | Public entry at `/`, product overview, PWA/iOS install cards, capability groups and screenshot gallery |
+| Web landing page | `src/web/features/landing/` | React + Vite | Public entry at `/`, interactive today demo, bento feature overview, PWA/iOS install options and docs links |
 | Web app / PWA | `src/web/` | React 18, React Router, Dexie, Recharts, vite-plugin-pwa | Local-first habit tracking, statistics, themes, export/import, sync account UI |
 | Sync auth server | `src/server/` | Fastify 5, TypeScript, SQLite, Kysely, Zod, `@node-rs/argon2` | Register, login, session listing and revocations, health check |
 | Native iOS app | `ios/` | SwiftUI, SwiftData, Swift Charts, UserNotifications, XcodeGen | Offline native client sharing the habit model, themes and export format |

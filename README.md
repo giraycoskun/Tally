@@ -130,7 +130,7 @@ as a source, or download `Tally.ipa` from the latest `ios-v*` GitHub release, th
 2. Install it: on iPhone or iPad use Safari's **Share → Add to Home Screen**; on Android use Chrome's menu → **Install app** (or **Add to Home screen**).
 3. Launch Tally from the Home Screen. Data is stored in IndexedDB in that browser profile.
 
-The root URL serves a product landing page with a feature overview, PWA and AltStore install cards, capability groups and a screenshot gallery. The app runs at `/app`, and installed PWAs launch there directly.
+The root URL serves a product landing page with an interactive check-in demo, a bento feature overview, PWA and AltStore install options and links to the technical docs. The app runs at `/app`, and installed PWAs launch there directly.
 
 Browser reminders are capability-limited compared with iOS local notifications. The web app preserves reminder configuration and requests permission where available, but does not fake unsupported background scheduling.
 
