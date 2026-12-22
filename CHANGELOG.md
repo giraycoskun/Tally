@@ -7,14 +7,17 @@ iOS app keeps additional platform notes in [`ios/CHANGELOG.md`](ios/CHANGELOG.md
 The project follows semantic versioning. Web/server releases use tags named
 `vX.Y.Z`; native iOS releases use `ios-vX.Y.Z` from the same shared version.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-22
 
 ### Added
 
 - Original product landing page at `/` with the "Show up. Watch it add up."
   headline, an interactive today check-in demo, manifesto facts, a bento
   feature grid with CSS/SVG visuals, PWA and AltStore install options with
-  source URL copy, a phone mockup and technical docs links.
+  source URL copy, a phone mockup, a header version pill linked to the release
+  tag and technical docs links.
+- Persistent habit reordering on the web/PWA with accessible up/down controls,
+  matching iOS drag reordering and normalizing legacy sort order.
 
 ### Changed
 
@@ -24,16 +27,6 @@ The project follows semantic versioning. Web/server releases use tags named
 - Added a MkDocs Material technical documentation site under `docs/`, built
   and deployed to GitHub Pages from `main` by `.github/workflows/pages.yml`,
   and validated by `mkdocs build --strict` in CI.
-
-## [1.4.0] - 2026-12-21
-
-### Added
-
-- Persistent habit reordering on the web/PWA with accessible up/down controls,
-  matching iOS drag reordering and normalizing legacy sort order.
-
-### Changed
-
 - Merged the former `tally-web` project into the main Tally repository next to
   the native iOS app under `ios/`, matching the Hubblarr monorepo layout: root
   PWA and Fastify sync server under `src/web` and `src/server`, shared `tests/`,

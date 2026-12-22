@@ -141,10 +141,21 @@ Releases from `main` use separate tag namespaces so either client can ship indep
 
 | Tag | Scope | Notes |
 | --- | --- | --- |
-| `vX.Y.Z` | Web/PWA and sync server | Notes in `CHANGELOG.md`; no dedicated publish workflow in this repo |
+| `vX.Y.Z` | Web/PWA and sync server | GitHub release with notes from `CHANGELOG.md`; publishing the release triggers the configured PWA deployment webhook (no in-repo publish workflow) |
 | `ios-vX.Y.Z` | Native iOS app | Runs `.github/workflows/ios-release.yml`; notes in `ios/CHANGELOG.md` |
 
 Pre-merge iOS releases remain under their original `v*` tags in AltStore history.
+
+### PWA release
+
+Publishing a GitHub release for `vX.Y.Z` sends a `release` event to the repository's configured deployment webhook, which rebuilds and deploys the PWA. The tag must point to the release commit on `main`, and `CHANGELOG.md` must contain a matching `## [X.Y.Z]` section:
+
+```bash
+python3 ios/scripts/extract-changelog.py 1.4.0 CHANGELOG.md > /tmp/tally-changelog.md
+git tag v1.4.0
+git push origin v1.4.0
+gh release create v1.4.0 --verify-tag --title "Tally v1.4.0" --notes-file /tmp/tally-changelog.md --latest
+```
 
 ### iOS release workflow
 
@@ -172,8 +183,8 @@ The AltStore source URL is `https://raw.githubusercontent.com/giraycoskun/Tally/
 2. Add matching sections to `CHANGELOG.md` and `ios/CHANGELOG.md`; update version references in docs and READMEs.
 3. Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm audit --omit=dev`, the full iOS test suite, and `mkdocs build --strict` if docs changed.
 4. Commit and push or merge the release commit to `main`; wait for `CI` and `Docs` success and verify `https://giraycoskun.github.io/Tally/` updates.
-5. Optionally tag `vX.Y.Z` for the web/server release notes convention and `ios-vX.Y.Z` to trigger the iOS release workflow.
-6. After the iOS release publishes, verify the AltStore source entry, `Tally.ipa` asset, checksum and release notes.
+5. Tag `vX.Y.Z`, push the tag, and publish a GitHub release with notes from `CHANGELOG.md` to trigger the PWA deployment webhook; push `ios-vX.Y.Z` to trigger the iOS release workflow.
+6. Verify the deployed PWA at its host, the GitHub releases, the AltStore source entry, the `Tally.ipa` asset and its checksum.
 
 ### Documentation deployment verification
 

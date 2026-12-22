@@ -138,12 +138,12 @@ Browser reminders are capability-limited compared with iOS local notifications. 
 
 The web/PWA, sync server and native iOS apps share one semantic version number (`package.json` and `ios/Version.xcconfig`). Releases from the same `main` branch use separate tag namespaces:
 
-- `vX.Y.Z` — web/PWA and server releases. Notes live in [`CHANGELOG.md`](CHANGELOG.md).
+- `vX.Y.Z` — web/PWA and server releases. Notes live in [`CHANGELOG.md`](CHANGELOG.md); publishing the GitHub release triggers the PWA deployment webhook.
 - `ios-vX.Y.Z` — native iOS releases for the same version. Notes live in [`ios/CHANGELOG.md`](ios/CHANGELOG.md). Tagging runs [`.github/workflows/ios-release.yml`](.github/workflows/ios-release.yml), publishes `Tally.ipa` and updates [`ios/altstore.json`](ios/altstore.json).
 
 Existing iOS releases made before the merge remain available under their original `v*` tags and in the AltStore version history.
 
-`CI` runs typecheck, lint, tests, build and production dependency audit for the web/server project, plus `mkdocs build --strict` for the documentation. The Docs workflow deploys the MkDocs site to `https://giraycoskun.github.io/Tally/` on pushes to `main`. The iOS release workflow regenerates the Xcode project, runs unit tests, archives an unsigned build and publishes the AltStore source.
+`CI` runs typecheck, lint, tests, build and production dependency audit for the web/server project, plus `mkdocs build --strict` for the documentation. The Docs workflow deploys the MkDocs site to `https://giraycoskun.github.io/Tally/` on pushes to `main`. Publishing a `vX.Y.Z` GitHub release triggers the PWA deployment webhook, and the iOS release workflow regenerates the Xcode project, runs unit tests, archives an unsigned build and publishes the AltStore source.
 
 ## License
 

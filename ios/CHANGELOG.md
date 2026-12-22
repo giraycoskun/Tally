@@ -4,9 +4,7 @@ All notable changes to the native Tally iOS app are recorded here. The iOS app
 shares its semantic version number with the web/PWA app and publishes releases
 from tags named `ios-v<major>.<minor>.<patch>`.
 
-## [Unreleased]
-
-## [1.4.0] - 2026-12-21
+## [1.4.0] - 2026-12-22
 ### Added
 - Shared semantic version with the web/PWA app (1.4.0).
 ### Changed
