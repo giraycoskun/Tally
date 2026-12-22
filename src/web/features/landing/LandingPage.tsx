@@ -293,6 +293,15 @@ export function LandingPage() {
             </a>
           </nav>
           <div className="header-actions">
+            <a
+              className="header-version"
+              href={`${RELEASES_URL}/tag/v${__APP_VERSION__}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Tally v${__APP_VERSION__} release`}
+            >
+              v{__APP_VERSION__}
+            </a>
             <a className="header-icon" href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="Tally on GitHub">
               <Github size={19} aria-hidden="true" />
             </a>
