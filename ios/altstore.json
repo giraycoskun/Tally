@@ -6,7 +6,9 @@
   "iconURL": "https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore/icon-512.png",
   "website": "https://giraycoskun.com",
   "tintColor": "#6156e2",
-  "featuredApps": ["giraycoskun.dev.Tally"],
+  "featuredApps": [
+    "giraycoskun.dev.Tally"
+  ],
   "apps": [
     {
       "name": "Tally",
@@ -23,6 +25,14 @@
         "https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore/screenshots/settings.png"
       ],
       "versions": [
+        {
+          "downloadURL": "https://github.com/giraycoskun/Tally/releases/download/ios-v1.4.0/Tally.ipa",
+          "size": 4352744,
+          "version": "1.4.0",
+          "date": "2026-12-22T11:37:47Z",
+          "localizedDescription": "Shared semantic version with the web/PWA app (1.4.0).\nHabit list normalizes legacy or duplicate sort order when habits change.\nReminders are rescheduled after JSON import; reminders disabled in imported data are cancelled.\nSettings About row no longer repeats the word \"Version\".",
+          "minOSVersion": "17.0"
+        },
         {
           "downloadURL": "https://github.com/giraycoskun/Tally/releases/download/v1.3.1/Tally.ipa",
           "size": 4322849,
