@@ -4,6 +4,16 @@ All notable changes to the native Tally iOS app are recorded here. The iOS app
 shares its semantic version number with the web/PWA app and publishes releases
 from tags named `ios-v<major>.<minor>.<patch>`.
 
+## [1.4.1] - 2026-12-27
+### Added
+- Tally Today Home Screen widget in small and medium sizes with tap-to-complete controls: the small action pill completes the next unfinished habit (advancing multi-count habits one step at a time and showing "All done today" when complete), and medium checkmarks toggle completion for today including undo. Widget taps update the shared App Group snapshot immediately and queue pending toggles that Tally replays into SwiftData on launch or foreground.
+- Notifications tab with an unread badge and local notification history, permission guidance, unread rows, a Settings notification history link and tap-to-open habit routing. Foreground reminders present banners and are recorded in the inbox.
+### Changed
+- Delivered notifications stay in Notification Center when Tally opens; only the app icon badge resets on activation. Delivered notifications are synced into the inbox on launch and foreground activation.
+- Sideload IPA builds ad-hoc sign Tally and the Tally Widgets extension with the shared App Group and verify the widget extension, App Intents metadata, ad-hoc signatures and the App Group entitlement.
+### Fixed
+- Reminder rescheduling no longer races with asynchronous cancellation and deletes newly scheduled notifications.
+
 ## [1.4.0] - 2026-12-22
 ### Added
 - Shared semantic version with the web/PWA app (1.4.0).

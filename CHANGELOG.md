@@ -7,6 +7,36 @@ iOS app keeps additional platform notes in [`ios/CHANGELOG.md`](ios/CHANGELOG.md
 The project follows semantic versioning. Web/server releases use tags named
 `vX.Y.Z`; native iOS releases use `ios-vX.Y.Z` from the same shared version.
 
+## [1.4.1] - 2026-12-27
+
+### Added
+
+- Native iOS **Tally Today** Home Screen widget in small and medium sizes,
+  backed by a shared App Group snapshot. The small widget completes the next
+  unfinished habit with an action pill (advancing multi-count habits one step
+  at a time and showing "All done today" when complete), and the medium widget
+  toggles completion for today from each habit checkmark, including undo.
+  Widget taps update the snapshot immediately and queue pending toggles that
+  Tally replays into SwiftData on launch or foreground.
+- Native iOS Notifications tab with an unread badge and local notification
+  history, including permission guidance, unread rows, a Settings history link
+  and tap-to-open habit routing. Foreground reminders present banners and are
+  recorded in the inbox, and delivered notifications are synced when Tally
+  opens or becomes active.
+
+### Changed
+
+- Native iOS reminders keep delivered notifications in Notification Center when
+  Tally opens; only the app icon badge resets on activation.
+- The sideload IPA release now ad-hoc signs Tally and the Tally Widgets
+  extension with the shared App Group so AltStore and SideStore can discover
+  and provision it.
+
+### Fixed
+
+- Rescheduling reminders no longer races with asynchronous cancellation and
+  deletes newly scheduled notifications.
+
 ## [1.4.0] - 2026-12-22
 
 ### Added

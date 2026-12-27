@@ -103,7 +103,7 @@ Both clients export an `ExportData` object:
 ```json
 {
   "exportedAt": "2026-12-21T09:00:00.000Z",
-  "appVersion": "1.4.0",
+  "appVersion": "1.4.1",
   "habits": [
     {
       "id": "11111111-1111-4111-8111-111111111111",

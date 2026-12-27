@@ -190,17 +190,17 @@ Existing releases made before the monorepo merge live under their original
 1. Update `Version.xcconfig`:
 
    ```text
-   MARKETING_VERSION = 1.4.0
-   CURRENT_PROJECT_VERSION = 8
+   MARKETING_VERSION = 1.4.1
+   CURRENT_PROJECT_VERSION = 9
    ```
 
-2. Add a matching `## [1.4.0] - YYYY-MM-DD` section to `CHANGELOG.md`.
+2. Add a matching `## [1.4.1] - YYYY-MM-DD` section to `CHANGELOG.md`.
 3. Commit and merge to `main`.
 4. Tag the `main` commit and push:
 
    ```bash
-   git tag ios-v1.4.0
-   git push origin ios-v1.4.0
+   git tag ios-v1.4.1
+   git push origin ios-v1.4.1
    ```
 
 `.github/workflows/ios-release.yml` then validates the tag is on `main`, checks
