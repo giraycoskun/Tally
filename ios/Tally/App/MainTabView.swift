@@ -8,6 +8,8 @@ import SwiftData
 
 struct MainTabView: View {
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var inbox: NotificationInbox
     @AppStorage("selectedTheme") private var selectedThemeRaw: String = ThemeColor.purple.rawValue
     @AppStorage("daySwitchHour") private var daySwitchHour: Int = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -19,21 +21,31 @@ struct MainTabView: View {
     }
     
     var body: some View {
-        TabView {
+        TabView(selection: $router.selectedTab) {
             HabitListView()
                 .tabItem {
                     Label("Habits", systemImage: "checkmark.circle.fill")
                 }
+                .tag(AppTab.habits)
             
             StatisticsView()
                 .tabItem {
                     Label("Stats", systemImage: "chart.bar.fill")
                 }
+                .tag(AppTab.statistics)
+
+            NotificationsView()
+                .tabItem {
+                    Label("Notifications", systemImage: "bell.fill")
+                }
+                .badge(inbox.unreadCount)
+                .tag(AppTab.notifications)
             
             SettingsView()
                 .tabItem {
                     Label("Settings", systemImage: "gear")
                 }
+                .tag(AppTab.settings)
         }
         .id(refreshId)
         .tint(currentTheme.accentColor)
@@ -242,5 +254,7 @@ struct MainTabView: View {
 
 #Preview {
     MainTabView()
+        .environmentObject(AppRouter())
+        .environmentObject(NotificationInbox())
         .modelContainer(for: [Habit.self, HabitEntry.self], inMemory: true)
 }

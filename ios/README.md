@@ -12,10 +12,10 @@ ID.
 ```text
 ios/
   Tally/                    SwiftUI app target
-    App/                    App entry point and tab navigation
-    Core/                   Models, date service, reminders, export, app version
+    App/                    App entry point, tab navigation and router
+    Core/                   Models, date service, reminders, notification inbox, export, app version
     Design/                 Theme palette and contribution grid
-    Features/               Habits, statistics and settings screens
+    Features/               Habits, statistics, notifications and settings screens
     Resources/              Assets.xcassets and Info.plist
   TallyTests/               Swift Testing unit tests
   TallyUITests/             XCUITest UI tests
@@ -52,10 +52,13 @@ open Tally.xcodeproj
 - **Day boundary.** `DateService.shared` applies the configurable day switch
   hour (0–6 AM, stored in `UserDefaults`) to every date calculation. Midnight
   dates are treated as day markers and are not transformed a second time.
-- **Reminders.** `NotificationService.shared` schedules daily single
+- **Reminders and inbox.** `NotificationService.shared` schedules daily single
   notifications or periodic notifications across a time range with
-  `UserNotifications`. Delivered notifications and the badge are cleared when
-  the app becomes active.
+  `UserNotifications`, presents banners while Tally is open, and records real
+  deliveries in `NotificationInbox`. The Notifications tab shows that history
+  with unread state and opens the matching habit when a reminder is tapped.
+  Delivered notifications stay in iOS Notification Center; only the app icon
+  badge resets when Tally becomes active.
 - **Export/import.** `ExportService.shared` encodes and decodes JSON compatible
   with the web app's export structure.
 - **Theme.** `AppTheme` / `ThemeColor` provide the five matte palettes, stored
@@ -72,6 +75,10 @@ xcodebuild build \
   -scheme Tally \
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
+
+Local reminders can be scheduled, delivered and opened in the iOS Simulator.
+Notification sound, haptics, lock-screen presentation and Focus interactions
+still need a physical-device check; the app has no APNs push capability.
 
 ## Tests
 
@@ -153,7 +160,10 @@ tag.
   stays in SwiftData on the device. Use JSON export/import to move data.
 - **Reminders need permission.** Notifications require user authorization, and
   scheduling is managed by iOS (Focus modes and notification settings can affect
-  delivery). Delivered notifications are cleared when the app opens.
+  delivery). Local notifications do not wake the app in the background, so
+  history is synced from iOS delivered notifications when Tally opens; reminders
+  cleared from Notification Center before then cannot be recovered. The inbox
+  is stored locally on the device.
 - **No widgets, Siri or App Intents in this release.** Widgets need an App Group
   and an extension; free provisioning does not provide a durable App Group.
 - **Free provisioning expires.** AltStore/SideStore must refresh the signature

@@ -11,6 +11,7 @@ final class TallyUITests: XCTestCase {
     
     override func setUpWithError() throws {
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
@@ -65,15 +66,23 @@ final class TallyUITests: XCTestCase {
     func testTabNavigationExists() throws {
         XCTAssertTrue(app.tabBars.buttons["Habits"].exists)
         XCTAssertTrue(app.tabBars.buttons["Stats"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Notifications"].exists)
         XCTAssertTrue(app.tabBars.buttons["Settings"].exists)
     }
-    
+
     @MainActor
     func testNavigateToStatsTab() throws {
         app.tabBars.buttons["Stats"].tap()
         XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 2))
     }
-    
+
+    @MainActor
+    func testNavigateToNotificationsTab() throws {
+        app.tabBars.buttons["Notifications"].tap()
+        XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["markAllReadButton"].waitForExistence(timeout: 2))
+    }
+
     @MainActor
     func testNavigateToSettingsTab() throws {
         app.tabBars.buttons["Settings"].tap()
@@ -199,7 +208,9 @@ final class TallyUITests: XCTestCase {
     @MainActor
     func testSettingsShowsTotalEntries() throws {
         app.tabBars.buttons["Settings"].tap()
-        XCTAssertTrue(app.staticTexts["Total Entries"].waitForExistence(timeout: 2))
+        let totalEntries = app.staticTexts["Total Entries"]
+        scrollToElement(totalEntries)
+        XCTAssertTrue(totalEntries.waitForExistence(timeout: 2))
     }
     
     @MainActor
@@ -213,6 +224,16 @@ final class TallyUITests: XCTestCase {
         app.tabBars.buttons["Settings"].tap()
         let toggle = app.switches["Enable Reminders"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 2))
+    }
+
+    @MainActor
+    func testSettingsOpensNotificationHistory() throws {
+        app.tabBars.buttons["Settings"].tap()
+        let historyButton = app.buttons["notificationHistoryButton"]
+        scrollToElement(historyButton)
+        XCTAssertTrue(historyButton.waitForExistence(timeout: 2))
+        historyButton.tap()
+        XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 2))
     }
     
     @MainActor

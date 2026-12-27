@@ -12,19 +12,22 @@ The native client lives in `ios/` and is a SwiftUI app for iOS 17+ backed by Swi
 | --- | --- |
 | `ios/project.yml` | XcodeGen project definition; generates the committed `Tally.xcodeproj` |
 | `ios/Version.xcconfig` | Shared marketing version and build number |
-| `ios/Tally/App/TallyApp.swift` | App entry point, SwiftData container, scene-phase notification cleanup and reminder refresh |
-| `ios/Tally/App/MainTabView.swift` | Tab shell (Habits, Statistics, Settings), theme/tab-bar appearance, day-boundary timer, DEBUG sample data |
+| `ios/Tally/App/TallyApp.swift` | App entry point, SwiftData container, notification delegate registration, activation sync and reminder refresh |
+| `ios/Tally/App/AppRouter.swift` | Shared tab selection and habit deep-link navigation path |
+| `ios/Tally/App/MainTabView.swift` | Tab shell (Habits, Statistics, Notifications, Settings), theme/tab-bar appearance, unread badge, day-boundary timer, DEBUG sample data |
 | `ios/Tally/Core/Habit.swift` | SwiftData `Habit` model, enums and computed habit logic |
 | `ios/Tally/Core/HabitEntry.swift` | SwiftData `HabitEntry` model |
 | `ios/Tally/Core/DateService.swift` | Configurable day boundary and effective-day date helpers |
-| `ios/Tally/Core/NotificationService.swift` | Local notification planning, scheduling, cancellation and message copy |
+| `ios/Tally/Core/NotificationService.swift` | Local notification planning, scheduling, cancellation, foreground delivery, tap routing and message copy |
+| `ios/Tally/Core/NotificationInbox.swift` | Codable notification history, delivery deduplication, unread state and local persistence |
 | `ios/Tally/Core/ExportService.swift` | JSON export/import, validation, merge and temp file management |
 | `ios/Tally/Core/AppVersion.swift` | Reads marketing version and build number from the bundle |
 | `ios/Tally/Design/AppTheme.swift` | Five theme palettes and `ThemeManager` |
 | `ios/Tally/Design/ContributionGridView.swift` | Responsive contribution grid with tappable days |
 | `ios/Tally/Features/Habits/` | `HabitListView`, `AddHabitView`, `EditHabitView`, `HabitDetailView` |
 | `ios/Tally/Features/Statistics/StatisticsView.swift` | Overview cards, weekly chart, rankings and overall activity |
-| `ios/Tally/Features/Settings/SettingsView.swift` | Theme, day boundary, reminders, export/import, about, feedback and reset |
+| `ios/Tally/Features/Notifications/NotificationsView.swift` | Notification history inbox, permission guidance, unread rows and empty state |
+| `ios/Tally/Features/Settings/SettingsView.swift` | Theme, day boundary, reminders, notification history link, export/import, about, feedback and reset |
 | `ios/Tally/Resources/` | Asset catalog and Info.plist |
 | `ios/TallyTests/`, `ios/TallyUITests/` | Swift Testing unit tests and XCUITest UI tests |
 | `ios/altstore.json`, `ios/altstore/` | AltStore/SideStore source JSON, icon and screenshots |
@@ -35,8 +38,8 @@ There are no third-party Swift packages. The app target uses bundle id `giraycos
 ## App lifecycle and state
 
 - `TallyApp` creates a SwiftData `ModelContainer` for `Habit` and `HabitEntry`. When launched with `--uitesting`, it uses an in-memory store so UI tests start clean.
-- When the scene becomes active, `TallyApp` clears delivered notifications and resets the badge, then calls `NotificationService.shared.scheduleSmartReminders(for:)` on all fetched habits.
-- `MainTabView` hosts three tabs (`Habits`, `Statistics`, `Settings`), applies tab bar colors from the active theme, schedules a timer for the next day boundary, and re-renders tabs by changing a refresh id when the scene becomes active, the theme changes or the day boundary changes.
+- `TallyApp` registers `NotificationService.shared` as the `UNUserNotificationCenter` delegate before the scene is created. On launch and whenever the scene becomes active, it syncs delivered notifications into `NotificationInbox`, clears only the app icon badge, and calls `NotificationService.shared.scheduleSmartReminders(for:)` on all fetched habits. It no longer removes delivered notifications from Notification Center.
+- `MainTabView` hosts four tabs (`Habits`, `Statistics`, `Notifications`, `Settings`), applies tab bar colors from the active theme, shows the inbox unread count as a tab badge, schedules a timer for the next day boundary, and re-renders tabs by changing a refresh id when the scene becomes active, the theme changes or the day boundary changes. `AppRouter.shared` owns the selected tab and the Habits navigation path so notification taps can open a habit directly.
 - Debug builds seed deterministic sample habits once on launch (`seededSampleData_v1` in `UserDefaults`) unless `--uitesting` is passed or habits already exist. Release builds skip seeding.
 
 ## SwiftData models and habit logic
@@ -56,12 +59,15 @@ There are no third-party Swift packages. The app target uses bundle id `giraycos
 - **Single reminders:** `effectiveReminderTimes` sorted local times, using identifiers `<habitUUID>-single-<index>`.
 - **Periodic reminders:** `periodicReminderHours(startHour:endHour:intervalHours:)` produces inclusive hours from start to end stepping by `max(interval, 1)`, using identifiers `<habitUUID>-periodic-<index>`. Non-positive intervals terminate safely.
 - **Completed-today behavior:** if a habit is already complete today, `plannedReminders(for:now:)` schedules its next reminders for the following day with non-repeating triggers; otherwise it schedules repeating calendar triggers.
+- **Request content:** each scheduled notification carries the habit UUID in `userInfo["habitId"]`; legacy delivered notifications without that key are matched by the UUID prefix of the request identifier.
 - **Permission and toggles:** `requestPermission()` requests alert, badge and sound authorization. `NotificationService.isRemindersEnabled` mirrors the `notificationsEnabled` `UserDefaults` key (default true). `syncReminderState(for:)` cancels reminders when disabled and schedules when enabled.
-- **Cancellation:** `cancelReminder(forHabitId:)` removes the base identifier, single/periodic identifiers 0 through 23, and sweeps pending and delivered requests whose identifier matches the habit UUID prefix. `cancelAllReminders()` removes all pending requests on reset or global disable.
+- **Cancellation and scheduling:** `removePendingReminders(for:)` removes pending requests synchronously by the known base, single and periodic identifiers (indices 0 through 63) before rescheduling, capped at 64 requests per habit. Avoiding the old asynchronous pending-request sweep removes the race that could delete newly scheduled reminders and preserves delivered notifications in Notification Center. `cancelReminder(forHabitId:)` removes pending and delivered requests for a disabled or deleted habit; `cancelAllReminders()` removes pending requests for the global toggle; `resetAllNotifications()` clears pending and delivered requests, the app icon badge and the inbox.
 - **Scheduling sweep:** `scheduleSmartReminders(for:)` calls `syncReminderState` for every habit, so re-enabling reminders, returning to the app or importing JSON also cancels reminders that became disabled.
+- **Foreground delivery and opening:** `UNUserNotificationCenterDelegate` handles `willPresent` by recording the delivery in `NotificationInbox` and returning `[.banner, .list, .sound]`, so reminders stay visible while Tally is open. `didReceive` records the notification, marks it read when opened, and routes through `AppRouter` to the matching habit (or the Notifications tab when no habit id is present).
+- **History sync:** `syncDeliveredNotifications()` imports notifications still present in iOS Notification Center when Tally launches or becomes active. `NotificationInbox` persists up to 100 newest records under `notificationHistory_v1`, deduplicates repeated observations of the same request within 60 seconds, and keeps unread/read state across launches.
 - **Messages:** single reminders use streak/completion-rate messaging; periodic reminders choose a first-of-day, progress-check or completed-today message.
 
-Reminders on the web cannot match durable background scheduling. The shared habit model preserves reminder configuration so JSON exports move plans between clients.
+Reminders on the web cannot match durable background scheduling. The shared habit model preserves reminder configuration so JSON exports move plans between clients. Local notifications do not wake Tally in the background, so a delivery cleared from Notification Center before Tally opens cannot be added to history. Simulator verification covers scheduling, banners, history and tap routing; sound, haptics, lock-screen behavior and Focus interactions require a physical device. The app does not use APNs.
 
 ## Export and import
 
@@ -109,15 +115,22 @@ Reminders on the web cannot match durable background scheduling. The shared habi
 - Habit rankings sorted by completion rate.
 - Overall Activity grid across all habits.
 
+### Notifications tab (`NotificationsView`)
+
+- Dedicated fourth tab with a bell icon and an unread-count badge, plus a Notification History row in Settings.
+- Permission/status card for reminders turned off, notifications blocked in iOS Settings, or permission not yet requested (with Allow Notifications action). When allowed, the page shows history grouped by day.
+- Each row displays the real title, body, delivery time, habit icon/color, an unread `New` pill and an `Open <habit>` action. Tapping marks the row read and opens the matching habit detail; deleted habits remain as `Habit removed`.
+- `Mark All Read` clears unread state; an empty state explains how reminders reach the page, and a footer notes that history is local and only includes deliveries iOS has made available to Tally.
+
 ### Settings (`SettingsView`)
 
 - Theme color picker with five palettes.
 - Day Starts At picker (midnight through 6 AM).
-- Enable Reminders toggle with permission request and scheduling/cancellation.
+- Enable Reminders toggle with permission request and scheduling/cancellation, plus Notification History button with unread count.
 - Export as JSON share sheet and Import from JSON file picker with confirmation, validation errors and post-import reminder rescheduling.
 - About: app version (`AppVersion.version`), habit count and total entries.
 - Feedback mailto and App Store links.
-- Reset All Data alert that deletes habits, saves, cancels reminders and removes temporary export files.
+- Reset All Data alert that deletes habits, saves, cancels reminders, clears notification history and removes temporary export files.
 
 ## Themes
 
@@ -159,7 +172,7 @@ The release workflow validates that the tag matches `ios-v<major>.<minor>.<patch
 | Reordering | Accessible move up/down controls | Drag and drop |
 | Themes and day boundary | Yes | Yes |
 | JSON export/import | Yes | Yes, with share sheet and file picker |
-| Reminder delivery | Permission and stored settings; no durable scheduling | Local notifications with single or periodic schedules |
+| Reminder delivery | Permission and stored settings; no durable scheduling | Local notifications with single or periodic schedules, foreground banners, tap-to-open routing and in-app history |
 | Sync account UI | Yes (auth only) | No; local-only app |
 | Offline behavior | Service worker app shell and IndexedDB | Fully offline SwiftData app |
 | Landing page | `/` with interactive demo, manifesto, bento features and PWA/iOS install options | Not applicable |

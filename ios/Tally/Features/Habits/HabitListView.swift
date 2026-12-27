@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 
 struct HabitListView: View {
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var router: AppRouter
     @Query(sort: \Habit.sortOrder) private var habits: [Habit]
     @State private var showingAddHabit = false
     @State private var orderedHabits: [Habit] = []
@@ -21,7 +22,7 @@ struct HabitListView: View {
     }
     
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $router.habitsPath) {
             ZStack {
                 AppTheme.surfaceBackground
                     .ignoresSafeArea()
@@ -32,6 +33,13 @@ struct HabitListView: View {
                     } else {
                         habitList
                     }
+                }
+            }
+            .navigationDestination(for: HabitRoute.self) { route in
+                if let habit = habits.first(where: { $0.id == route.habitId }) {
+                    HabitDetailView(habit: habit)
+                } else {
+                    MissingReminderHabitView()
                 }
             }
             .navigationTitle("Tally")
@@ -592,9 +600,34 @@ struct EmptyHabitsView: View {
     }
 }
 
+private struct MissingReminderHabitView: View {
+    var body: some View {
+        ZStack {
+            AppTheme.surfaceBackground
+                .ignoresSafeArea()
+            VStack(spacing: 12) {
+                Image(systemName: "bell.slash")
+                    .font(.system(size: 44))
+                    .foregroundColor(AppTheme.lightPurple)
+                Text("Habit Not Found")
+                    .font(.headline)
+                    .foregroundColor(.white)
+                Text("This reminder belongs to a habit that was deleted.")
+                    .font(.subheadline)
+                    .foregroundColor(AppTheme.lightPurple)
+                    .multilineTextAlignment(.center)
+            }
+            .padding()
+        }
+        .navigationTitle("Reminder")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 #Preview {
     let container = makeHabitListPreviewContainer()
     HabitListView()
+        .environmentObject(AppRouter())
         .modelContainer(container)
 }
 

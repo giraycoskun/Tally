@@ -13,6 +13,8 @@ import UserNotifications
 @main
 struct TallyApp: App {
     @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var router = AppRouter.shared
+    @StateObject private var inbox = NotificationInbox.shared
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             Habit.self,
@@ -31,23 +33,34 @@ struct TallyApp: App {
         }
     }()
 
+    init() {
+        UNUserNotificationCenter.current().delegate = NotificationService.shared
+    }
+
     var body: some Scene {
         WindowGroup {
             MainTabView()
+                .environmentObject(router)
+                .environmentObject(inbox)
+                .task {
+                    await handleActivation()
+                }
         }
         .modelContainer(sharedModelContainer)
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
-                clearNotifications()
-                refreshScheduledReminders()
+                Task {
+                    await handleActivation()
+                }
             }
         }
     }
-    
-    private func clearNotifications() {
-        let center = UNUserNotificationCenter.current()
-        center.removeAllDeliveredNotifications()
-        UNUserNotificationCenter.current().setBadgeCount(0) { _ in }
+
+    @MainActor
+    private func handleActivation() async {
+        await NotificationService.shared.syncDeliveredNotifications()
+        NotificationService.shared.clearAppIconBadge()
+        refreshScheduledReminders()
     }
 
     private func refreshScheduledReminders() {

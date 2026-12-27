@@ -17,10 +17,13 @@
 		5F4782EEE372581C29E1DA1D /* HabitListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 786ECE0A861FE8551FC2F8E8 /* HabitListView.swift */; };
 		60A0E7ED56ECD6C1B4674EC4 /* ContributionGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D598940E390313A029363D4B /* ContributionGridView.swift */; };
 		6B0786029EDC6258C08A653B /* HabitDateBoundaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6CF851D44E74177236CD8EC /* HabitDateBoundaryTests.swift */; };
+		6FF9FE2421F4931FC0B2C31E /* NotificationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0EA3D4003791FD43F7C6A9C /* NotificationsView.swift */; };
 		855B976B825285451C0A0CB0 /* EditHabitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5647F731DB81BA22F79BE5A1 /* EditHabitView.swift */; };
 		885D811F53CCC6DAAEC5691E /* Habit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 430157B2F962060CC79B8885 /* Habit.swift */; };
+		98B5C5406E7A9444426301DF /* NotificationInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = D71097A57C5AB8E4FB692B5F /* NotificationInbox.swift */; };
 		A8F02C6763DBED2031D9F423 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 269FFB863CEE50D44AAEFF16 /* MainTabView.swift */; };
 		B1DFBD9200F17D7DD1EB25C2 /* HabitDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF3F567B1E93E5E46308121 /* HabitDetailView.swift */; };
+		B31445B8AE5D3FBC0DA45A92 /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73B3BB15AB496FF25F89FC8C /* AppRouter.swift */; };
 		B9B7E71944718B3DC9E3D0D7 /* DateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1327F573F656FAAB75D11E00 /* DateService.swift */; };
 		C4BC1BE1A1C77601431F3636 /* DateServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16D58B93C99A2D40346B6DF5 /* DateServiceTests.swift */; };
 		CD9B48BA3F3EC2E96C759D68 /* AddHabitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6821D4B83EFCF6CD9E1939C4 /* AddHabitView.swift */; };
@@ -65,6 +68,7 @@
 		5647F731DB81BA22F79BE5A1 /* EditHabitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditHabitView.swift; sourceTree = "<group>"; };
 		610ECB2E490CE1C8A1FA4730 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		6821D4B83EFCF6CD9E1939C4 /* AddHabitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddHabitView.swift; sourceTree = "<group>"; };
+		73B3BB15AB496FF25F89FC8C /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
 		786ECE0A861FE8551FC2F8E8 /* HabitListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitListView.swift; sourceTree = "<group>"; };
 		7C2389322F3D77A0A46C2C9C /* ExportServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportServiceTests.swift; sourceTree = "<group>"; };
 		7FEBA6BB922033C9A0A1DF90 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -80,9 +84,11 @@
 		C459C89EA7705BE5561E7FB8 /* TallyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TallyApp.swift; sourceTree = "<group>"; };
 		C6CF851D44E74177236CD8EC /* HabitDateBoundaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitDateBoundaryTests.swift; sourceTree = "<group>"; };
 		CEF3F567B1E93E5E46308121 /* HabitDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitDetailView.swift; sourceTree = "<group>"; };
+		D0EA3D4003791FD43F7C6A9C /* NotificationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationsView.swift; sourceTree = "<group>"; };
 		D3A110C2438C4CC68E2AE17B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D598940E390313A029363D4B /* ContributionGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContributionGridView.swift; sourceTree = "<group>"; };
-		"TEMP_9CAA3648-FFFC-44C5-B098-E5693DB51AB2" /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
+		D71097A57C5AB8E4FB692B5F /* NotificationInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationInbox.swift; sourceTree = "<group>"; };
+		"TEMP_103ADA01-B7A7-4560-976E-D34ACF8C063E" /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -106,6 +112,7 @@
 			isa = PBXGroup;
 			children = (
 				832C30683811A4B9C1A62357 /* Habits */,
+				EEFC440B9B7AD386363D22E8 /* Notifications */,
 				036BF954709A0E04F19D6A5D /* Settings */,
 				02F10F14A49CF0F532C14FA9 /* Statistics */,
 			);
@@ -176,6 +183,7 @@
 				8E3D336322ED7B771974B308 /* ExportService.swift */,
 				430157B2F962060CC79B8885 /* Habit.swift */,
 				86CF16DF576F1F855FDFEBF4 /* HabitEntry.swift */,
+				D71097A57C5AB8E4FB692B5F /* NotificationInbox.swift */,
 				610ECB2E490CE1C8A1FA4730 /* NotificationService.swift */,
 			);
 			path = Core;
@@ -184,6 +192,7 @@
 		9A2F72C39DB705F7BB237887 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				73B3BB15AB496FF25F89FC8C /* AppRouter.swift */,
 				269FFB863CEE50D44AAEFF16 /* MainTabView.swift */,
 				C459C89EA7705BE5561E7FB8 /* TallyApp.swift */,
 			);
@@ -209,6 +218,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		EEFC440B9B7AD386363D22E8 /* Notifications */ = {
+			isa = PBXGroup;
+			children = (
+				D0EA3D4003791FD43F7C6A9C /* NotificationsView.swift */,
+			);
+			path = Notifications;
+			sourceTree = "<group>";
+		};
 		F373EF6FDBEA634FF00610C9 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
@@ -217,10 +234,10 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
-		"TEMP_3450DCB6-FF8A-40EA-AF39-C78504EB84B6" /* ios */ = {
+		"TEMP_B7748AB4-BB03-4379-9CA1-1C802D336020" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_9CAA3648-FFFC-44C5-B098-E5693DB51AB2" /* Version.xcconfig */,
+				"TEMP_103ADA01-B7A7-4560-976E-D34ACF8C063E" /* Version.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -367,6 +384,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CD9B48BA3F3EC2E96C759D68 /* AddHabitView.swift in Sources */,
+				B31445B8AE5D3FBC0DA45A92 /* AppRouter.swift in Sources */,
 				070004D7B69F44781FA8AF61 /* AppTheme.swift in Sources */,
 				26C81306496CCE1E2A214221 /* AppVersion.swift in Sources */,
 				60A0E7ED56ECD6C1B4674EC4 /* ContributionGridView.swift in Sources */,
@@ -378,7 +396,9 @@
 				291151666316BD0D1FD55044 /* HabitEntry.swift in Sources */,
 				5F4782EEE372581C29E1DA1D /* HabitListView.swift in Sources */,
 				A8F02C6763DBED2031D9F423 /* MainTabView.swift in Sources */,
+				98B5C5406E7A9444426301DF /* NotificationInbox.swift in Sources */,
 				EDFE1FDDD2AF8FC7D6C7DC7A /* NotificationService.swift in Sources */,
+				6FF9FE2421F4931FC0B2C31E /* NotificationsView.swift in Sources */,
 				DB6B75A1B567986E65D0D802 /* SettingsView.swift in Sources */,
 				23FCC13DC0E2037F32C6AC7D /* StatisticsView.swift in Sources */,
 				D2D47FE492168B5BD5332232 /* TallyApp.swift in Sources */,
@@ -403,7 +423,7 @@
 /* Begin XCBuildConfiguration section */
 		12101AA6E08B336BDA2AE4A0 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_9CAA3648-FFFC-44C5-B098-E5693DB51AB2" /* Version.xcconfig */;
+			baseConfigurationReference = "TEMP_103ADA01-B7A7-4560-976E-D34ACF8C063E" /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -512,7 +532,7 @@
 		};
 		73CE873162472AEEF0DA4AE8 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_9CAA3648-FFFC-44C5-B098-E5693DB51AB2" /* Version.xcconfig */;
+			baseConfigurationReference = "TEMP_103ADA01-B7A7-4560-976E-D34ACF8C063E" /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

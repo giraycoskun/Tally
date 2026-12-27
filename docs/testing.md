@@ -44,7 +44,7 @@ xcodebuild test \
   -only-testing:TallyTests
 ```
 
-Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **98 test cases** across unit and UI targets.
+Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **109 test cases** across unit and UI targets (76 unit tests and 33 UI test executions).
 
 ### Unit tests (`ios/TallyTests`)
 
@@ -57,12 +57,12 @@ Uses Swift Testing (`@Suite`, `@Test`, `#expect`) with in-memory SwiftData conta
 | `DateServiceTests.swift` | Midnight day-marker guard, pre/post-boundary effective dates, week/day starts, boundary setting changes |
 | `HabitEnumsTests.swift` | `HabitFrequency`, `ReminderType` and frequency raw values, descriptions, Codable round trips |
 | `HabitDateBoundaryTests.swift` | Entry creation and toggling across boundaries, duplicate-entry prevention, streaks, weekly progress, completion rates, per-habit isolation, day index duplicate semantics, history preservation after boundary changes |
-| `NotificationServiceTests.swift` | Periodic hour range/interval termination, reminders enabled default, disabled setting, completed habit scheduling tomorrow's reminder |
+| `NotificationServiceTests.swift` | Periodic hour range/interval termination, reminders enabled default, disabled setting, completed habit scheduling tomorrow's reminder, habit-id parsing from current and legacy identifiers, notification inbox deduplication, unread/read state, persistence and 100-record cap |
 | `ExportServiceTests.swift` | JSON encoding/decoding, app version stamping, ISO date format, fractional-second web exports, validation rejects for non-positive targets/intervals and invalid ids/counts/enums, explicit vs missing sort order, export file cleanup, import merge and returned habit list, Equatable behavior |
 
 ### UI tests (`ios/TallyUITests`)
 
-XCTest launches the app with `--uitesting`, which makes `TallyApp` use an in-memory SwiftData store and skips debug sample data seeding. Tests cover tab navigation, Add Habit form validation, frequency picker and reminder toggle, creating a habit, opening habit detail, edit sheet, statistics, settings rows, day boundary picker, notification toggle, export/reset controls, reset confirmation and cancel, and theme picker presence. UI tests are slower than unit tests because each test launches the simulator app.
+XCTest launches the app with `--uitesting`, which makes `TallyApp` use an in-memory SwiftData store and skips debug sample data seeding. Tests cover tab navigation including the Notifications tab, Add Habit form validation, frequency picker and reminder toggle, creating a habit, opening habit detail, edit sheet, statistics, settings rows including the Notification History entry, day boundary picker, notification toggle, export/reset controls, reset confirmation and cancel, and theme picker presence. UI tests are slower than unit tests because each test launches the simulator app.
 
 ## Documentation validation
 
