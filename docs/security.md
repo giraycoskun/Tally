@@ -74,6 +74,7 @@ flowchart TB
 - JSON exports are written to the temporary directory with the `tally-export-` prefix and removed after sharing or reset; cleanup only deletes files matching that prefix and `.json` extension.
 - Import validation rejects malformed fields, out-of-range values and oversized collections before applying changes.
 - Notifications are local (`UNUserNotificationCenter`), not push notifications; there is no APNs entitlement or server dependency.
+- Notification history is stored locally in `UserDefaults` under `notificationHistory_v1`. Records hold the notification title and body, habit UUID, delivery time and read time for up to 100 recent deliveries; Reset All Data clears them along with delivered notifications.
 - The app is unsigned in release artifacts and self-signed by the user through AltStore/SideStore. Apple's seven-day free provisioning expiry applies.
 
 ## Secrets and operational hygiene

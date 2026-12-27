@@ -7,10 +7,14 @@ import Foundation
 import UserNotifications
 import SwiftData
 
-class NotificationService {
+class NotificationService: NSObject {
     static let shared = NotificationService()
-    
-    private init() {}
+    static let habitIdUserInfoKey = "habitId"
+    static let maxScheduledRemindersPerHabit = 64
+
+    private override init() {
+        super.init()
+    }
 
     static let notificationsEnabledKey = "notificationsEnabled"
 
@@ -52,10 +56,13 @@ class NotificationService {
             return
         }
         
-        cancelReminder(for: habit)
+        removePendingReminders(for: habit)
 
-        for planned in Self.plannedReminders(for: habit, now: DateService.now()) {
+        let plannedReminders = Self.plannedReminders(for: habit, now: DateService.now())
+            .prefix(Self.maxScheduledRemindersPerHabit)
+        for planned in plannedReminders {
             let content = UNMutableNotificationContent()
+            content.userInfo = [Self.habitIdUserInfoKey: habit.id.uuidString]
             switch planned.kind {
             case .single:
                 content.title = "Time for \(habit.name)"
@@ -188,42 +195,37 @@ class NotificationService {
 
     func cancelReminder(forHabitId habitId: UUID) {
         let center = UNUserNotificationCenter.current()
-        let habitIdString = habitId.uuidString
-        
-        // Cancel known identifiers immediately, then sweep pending/delivered
-        // requests to catch older or user-expanded reminder counts.
-        var identifiers: [String] = [habitIdString]
-        for i in 0..<24 {
-            identifiers.append("\(habitIdString)-single-\(i)")
-            identifiers.append("\(habitIdString)-periodic-\(i)")
-        }
+        let identifiers = Self.notificationIdentifiers(forHabitId: habitId)
 
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
 
-        center.getPendingNotificationRequests { requests in
-            let matchingIds = requests
-                .map(\.identifier)
-                .filter { $0 == habitIdString || $0.hasPrefix("\(habitIdString)-") }
+    private func removePendingReminders(for habit: Habit) {
+        let identifiers = Self.notificationIdentifiers(forHabitId: habit.id)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+    }
 
-            if !matchingIds.isEmpty {
-                center.removePendingNotificationRequests(withIdentifiers: matchingIds)
-            }
+    private static func notificationIdentifiers(forHabitId habitId: UUID) -> [String] {
+        let habitIdString = habitId.uuidString
+        var identifiers: [String] = [habitIdString]
+        for index in 0..<maxScheduledRemindersPerHabit {
+            identifiers.append("\(habitIdString)-single-\(index)")
+            identifiers.append("\(habitIdString)-periodic-\(index)")
         }
-
-        center.getDeliveredNotifications { notifications in
-            let matchingIds = notifications
-                .map(\.request.identifier)
-                .filter { $0 == habitIdString || $0.hasPrefix("\(habitIdString)-") }
-
-            if !matchingIds.isEmpty {
-                center.removeDeliveredNotifications(withIdentifiers: matchingIds)
-            }
-        }
+        return identifiers
     }
     
     func cancelAllReminders() {
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+    }
+
+    func resetAllNotifications() {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        center.setBadgeCount(0) { _ in }
+        NotificationInbox.shared.removeAll()
     }
     
     private func getSmartMessage(for habit: Habit) -> String {
@@ -260,6 +262,86 @@ class NotificationService {
         }
         for habit in habits {
             syncReminderState(for: habit)
+        }
+    }
+
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        let settings = await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                continuation.resume(returning: settings)
+            }
+        }
+        return settings.authorizationStatus
+    }
+
+    func syncDeliveredNotifications() async {
+        let delivered = await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
+                continuation.resume(returning: notifications)
+            }
+        }
+        for notification in delivered {
+            recordNotification(notification)
+        }
+    }
+
+    func clearAppIconBadge() {
+        UNUserNotificationCenter.current().setBadgeCount(0) { _ in }
+    }
+
+    @discardableResult
+    func recordNotification(
+        _ notification: UNNotification,
+        markRead: Bool = false,
+        readAt: Date = Date()
+    ) -> NotificationRecord {
+        let request = notification.request
+        return NotificationInbox.shared.record(
+            identifier: request.identifier,
+            habitId: Self.habitId(from: notification),
+            title: request.content.title,
+            body: request.content.body,
+            deliveredAt: notification.date,
+            markRead: markRead,
+            readAt: readAt
+        )
+    }
+
+    static func habitId(from notification: UNNotification) -> UUID? {
+        if let rawHabitId = notification.request.content.userInfo[habitIdUserInfoKey] as? String,
+           let habitId = UUID(uuidString: rawHabitId) {
+            return habitId
+        }
+        return habitId(fromNotificationIdentifier: notification.request.identifier)
+    }
+
+    static func habitId(fromNotificationIdentifier identifier: String) -> UUID? {
+        guard identifier.count >= 36 else { return nil }
+        return UUID(uuidString: String(identifier.prefix(36)))
+    }
+}
+
+extension NotificationService: UNUserNotificationCenterDelegate {
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        recordNotification(notification)
+        return [.banner, .list, .sound]
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let didOpenNotification = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+        recordNotification(response.notification, markRead: didOpenNotification)
+        guard didOpenNotification else { return }
+
+        if let habitId = Self.habitId(from: response.notification) {
+            AppRouter.shared.openHabit(id: habitId)
+        } else {
+            AppRouter.shared.openNotifications()
         }
     }
 }

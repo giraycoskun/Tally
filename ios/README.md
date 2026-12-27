@@ -14,10 +14,10 @@ SideStore re-signs it with the user's own Apple ID.
 ios/
   Shared/                   Theme palette, hex color parser, App Group resolver and widget snapshot model
   Tally/                    SwiftUI app target
-    App/                    App entry point and tab navigation
-    Core/                   Models, date service, reminders, export, app version, widget snapshot publisher
+    App/                    App entry point, tab navigation and router
+    Core/                   Models, date service, reminders, notification inbox, export, app version, widget snapshot publisher
     Design/                 AppTheme wrapper and contribution grid
-    Features/               Habits, statistics and settings screens
+    Features/               Habits, statistics, notifications and settings screens
     Resources/              Assets.xcassets and Info.plist
   TallyWidgets/             WidgetKit extension: Tally Today (small and medium)
   TallyTests/               Swift Testing unit tests
@@ -80,10 +80,13 @@ open Tally.xcodeproj
   dates are treated as day markers and are not transformed a second time. The
   widget uses the same logic with an explicit `daySwitchHour` from the snapshot,
   since an extension does not share the app's standard `UserDefaults`.
-- **Reminders.** `NotificationService.shared` schedules daily single
+- **Reminders and inbox.** `NotificationService.shared` schedules daily single
   notifications or periodic notifications across a time range with
-  `UserNotifications`. Delivered notifications and the badge are cleared when
-  the app becomes active.
+  `UserNotifications`, presents banners while Tally is open, and records real
+  deliveries in `NotificationInbox`. The Notifications tab shows that history
+  with unread state and opens the matching habit when a reminder is tapped.
+  Delivered notifications stay in iOS Notification Center; only the app icon
+  badge resets when Tally becomes active.
 - **Export/import.** `ExportService.shared` encodes and decodes JSON compatible
   with the web app's export structure.
 - **Theme.** `ThemeColor` (in `Shared/`) and `AppTheme` provide the five matte
@@ -101,6 +104,10 @@ xcodebuild build \
   -scheme Tally \
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
+
+Local reminders can be scheduled, delivered and opened in the iOS Simulator.
+Notification sound, haptics, lock-screen presentation and Focus interactions
+still need a physical-device check; the app has no APNs push capability.
 
 ## Add the Home Screen widget
 
@@ -221,7 +228,10 @@ tag.
   stays in SwiftData on the device. Use JSON export/import to move data.
 - **Reminders need permission.** Notifications require user authorization, and
   scheduling is managed by iOS (Focus modes and notification settings can affect
-  delivery). Delivered notifications are cleared when the app opens.
+  delivery). Local notifications do not wake the app in the background, so
+  history is synced from iOS delivered notifications when Tally opens; reminders
+  cleared from Notification Center before then cannot be recovered. The inbox
+  is stored locally on the device.
 - **Widget is Home Screen only.** `Tally Today` supports small and medium Home
   Screen widgets with tap-to-complete controls. It has no Lock Screen
   accessories, configuration options, Siri-discoverable App Intents or APNs. The

@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var inbox: NotificationInbox
     @Query private var habits: [Habit]
     @AppStorage("notificationsEnabled") private var notificationsEnabled = true
     @AppStorage("selectedTheme") private var selectedThemeRaw: String = ThemeColor.purple.rawValue
@@ -54,7 +56,7 @@ struct SettingsView: View {
                 Button("Reset", role: .destructive) {
                     habits.forEach { modelContext.delete($0) }
                     try? modelContext.save()
-                    NotificationService.shared.cancelAllReminders()
+                    NotificationService.shared.resetAllNotifications()
                     ExportService.shared.removeAllExportFiles()
                     WidgetSnapshotPublisher.publish(context: modelContext)
                 }
@@ -182,6 +184,28 @@ struct SettingsView: View {
                         NotificationService.shared.cancelAllReminders()
                     }
                 }
+
+            Button {
+                router.openNotifications()
+            } label: {
+                HStack {
+                    Label("Notification History", systemImage: "bell.badge")
+                    Spacer()
+                    if inbox.unreadCount > 0 {
+                        Text("\(inbox.unreadCount) new")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(selectedTheme.primaryColor)
+                            .clipShape(Capsule())
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                }
+            }
+            .accessibilityIdentifier("notificationHistoryButton")
         }
     }
     
@@ -279,5 +303,7 @@ struct ShareSheet: UIViewControllerRepresentable {
 
 #Preview {
     SettingsView()
+        .environmentObject(AppRouter())
+        .environmentObject(NotificationInbox())
         .modelContainer(for: [Habit.self, HabitEntry.self], inMemory: true)
 }

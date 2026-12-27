@@ -105,4 +105,173 @@ struct NotificationServiceTests {
         #expect(repeating.dateComponents.hour == 9)
         #expect(repeating.dateComponents.minute == 30)
     }
+
+    @Test func habitIdParsesCurrentAndLegacyNotificationIdentifiers() {
+        let habitId = UUID(uuidString: "12345678-1234-1234-1234-123456789ABC")!
+        #expect(NotificationService.habitId(fromNotificationIdentifier: habitId.uuidString) == habitId)
+        #expect(NotificationService.habitId(fromNotificationIdentifier: "\(habitId.uuidString)-single-3") == habitId)
+        #expect(NotificationService.habitId(fromNotificationIdentifier: "\(habitId.uuidString)-periodic-11") == habitId)
+        #expect(NotificationService.habitId(fromNotificationIdentifier: "short") == nil)
+        #expect(NotificationService.habitId(fromNotificationIdentifier: "not-a-uuid-but-long-enough-identifier") == nil)
+    }
+}
+
+@Suite(.serialized)
+struct NotificationInboxTests {
+
+    @Test @MainActor func sameDeliveryObservedTwiceIsDeduplicatedAndTappedDeliveryIsMarkedRead() {
+        let (inbox, defaults, suiteName) = makeInbox()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let habitId = UUID()
+        let identifier = "\(habitId.uuidString)-single-0"
+        let deliveredAt = Date(timeIntervalSince1970: 1_800_000_000)
+
+        let delivered = inbox.record(
+            identifier: identifier,
+            habitId: habitId,
+            title: "Time for Hydrate",
+            body: "Don't break the chain!",
+            deliveredAt: deliveredAt
+        )
+        let tapped = inbox.record(
+            identifier: identifier,
+            habitId: habitId,
+            title: "Time for Hydrate",
+            body: "Don't break the chain!",
+            deliveredAt: deliveredAt.addingTimeInterval(2),
+            markRead: true,
+            readAt: deliveredAt.addingTimeInterval(30)
+        )
+
+        #expect(tapped.id == delivered.id)
+        #expect(inbox.records.count == 1)
+        #expect(tapped.isRead)
+        #expect(tapped.readAt == deliveredAt.addingTimeInterval(30))
+        #expect(inbox.unreadCount == 0)
+    }
+
+    @Test @MainActor func repeatingReminderOnLaterDayCreatesNewHistoryEntry() {
+        let (inbox, defaults, suiteName) = makeInbox()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let habitId = UUID()
+        let identifier = "\(habitId.uuidString)-single-0"
+        let deliveredAt = Date(timeIntervalSince1970: 1_800_000_000)
+
+        inbox.record(
+            identifier: identifier,
+            habitId: habitId,
+            title: "Time for Hydrate",
+            body: "First delivery",
+            deliveredAt: deliveredAt
+        )
+        inbox.record(
+            identifier: identifier,
+            habitId: habitId,
+            title: "Time for Hydrate",
+            body: "Next day delivery",
+            deliveredAt: deliveredAt.addingTimeInterval(86_400)
+        )
+        inbox.record(
+            identifier: "\(habitId.uuidString)-periodic-0",
+            habitId: habitId,
+            title: "Reminder: Hydrate",
+            body: "Different reminder",
+            deliveredAt: deliveredAt.addingTimeInterval(86_400)
+        )
+
+        #expect(inbox.records.count == 3)
+        #expect(inbox.unreadCount == 3)
+        #expect(inbox.records.first?.title == "Time for Hydrate" || inbox.records.first?.title == "Reminder: Hydrate")
+        #expect(inbox.records.map(\.title).filter { $0 == "Time for Hydrate" }.count == 2)
+    }
+
+    @Test @MainActor func historyPersistsUnreadStateAcrossLaunches() {
+        let (inbox, defaults, suiteName) = makeInbox()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let first = inbox.record(
+            identifier: "event-1",
+            habitId: nil,
+            title: "First",
+            body: "Body",
+            deliveredAt: base
+        )
+        inbox.record(
+            identifier: "event-2",
+            habitId: nil,
+            title: "Second",
+            body: "Body",
+            deliveredAt: base.addingTimeInterval(60)
+        )
+        inbox.markRead(id: first.id, at: base.addingTimeInterval(90))
+
+        let reloaded = NotificationInbox(defaults: defaults)
+        #expect(reloaded.records == inbox.records)
+        #expect(reloaded.unreadCount == 1)
+
+        let markAllDate = base.addingTimeInterval(120)
+        reloaded.markAllRead(at: markAllDate)
+        let afterMarkAll = NotificationInbox(defaults: defaults)
+        #expect(afterMarkAll.unreadCount == 0)
+        #expect(afterMarkAll.records.first { $0.id == first.id }?.readAt == base.addingTimeInterval(90))
+        #expect(afterMarkAll.records.first { $0.title == "Second" }?.readAt == markAllDate)
+
+        afterMarkAll.removeAll()
+        #expect(NotificationInbox(defaults: defaults).records.isEmpty)
+    }
+
+    @Test @MainActor func recentHistoryIsCappedAndSortedNewestFirst() {
+        let (inbox, defaults, suiteName) = makeInbox()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        for index in 0..<(NotificationInbox.maxRecords + 5) {
+            inbox.record(
+                identifier: "event-\(index)",
+                habitId: nil,
+                title: "Title \(index)",
+                body: "Body",
+                deliveredAt: base.addingTimeInterval(Double(index))
+            )
+        }
+
+        #expect(inbox.records.count == NotificationInbox.maxRecords)
+        #expect(inbox.records.first?.title == "Title \(NotificationInbox.maxRecords + 4)")
+        #expect(inbox.records.last?.title == "Title 5")
+        #expect(NotificationInbox(defaults: defaults).records.count == NotificationInbox.maxRecords)
+    }
+
+    @Test @MainActor func deliveriesMoreThanOneMinuteApartAreNotDeduplicated() {
+        let (inbox, defaults, suiteName) = makeInbox()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        inbox.record(
+            identifier: "same-request",
+            habitId: nil,
+            title: "Reminder",
+            body: "Body",
+            deliveredAt: base
+        )
+        inbox.record(
+            identifier: "same-request",
+            habitId: nil,
+            title: "Reminder",
+            body: "Body",
+            deliveredAt: base.addingTimeInterval(61)
+        )
+
+        #expect(inbox.records.count == 2)
+    }
+
+    @MainActor
+    private func makeInbox() -> (NotificationInbox, UserDefaults, String) {
+        let suiteName = "NotificationInboxTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        return (NotificationInbox(defaults: defaults), defaults, suiteName)
+    }
 }
