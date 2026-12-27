@@ -253,6 +253,8 @@ struct AddHabitView: View {
         )
         
         modelContext.insert(habit)
+        try? modelContext.save()
+        WidgetSnapshotPublisher.publish(context: modelContext)
         
         if reminderEnabled {
             Task {

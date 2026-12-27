@@ -82,6 +82,7 @@ struct HabitDetailView: View {
                 NotificationService.shared.cancelReminder(for: habit)
                 modelContext.delete(habit)
                 try? modelContext.save()
+                WidgetSnapshotPublisher.publish(context: modelContext)
                 dismiss()
             }
         } message: {
@@ -118,6 +119,7 @@ struct HabitDetailView: View {
                     habit.toggleCompletion(for: DateService.now(), context: modelContext)
                     try? modelContext.save()
                     NotificationService.shared.syncReminderState(for: habit)
+                    WidgetSnapshotPublisher.publish(context: modelContext)
                 }
             } label: {
                 let isCompleted = habit.isCompletedOn(date: DateService.now())
@@ -549,6 +551,7 @@ struct HabitDetailView: View {
                         if selectedDay == today {
                             NotificationService.shared.syncReminderState(for: habit)
                         }
+                        WidgetSnapshotPublisher.publish(context: modelContext)
                     }
                 }
             }

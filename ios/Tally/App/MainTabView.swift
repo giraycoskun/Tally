@@ -42,7 +42,9 @@ struct MainTabView: View {
             scheduleDayBoundaryRefresh()
         }
         .task {
+            WidgetSnapshotPublisher.reconcilePendingToggles(context: modelContext)
             seedSampleDataIfNeeded()
+            WidgetSnapshotPublisher.publish(context: modelContext)
         }
         .onDisappear {
             dayChangeTimer?.invalidate()
@@ -58,11 +60,13 @@ struct MainTabView: View {
             let theme = ThemeColor(rawValue: newValue) ?? .purple
             updateTabBarAppearance(for: theme)
             refreshId = UUID()
+            WidgetSnapshotPublisher.publish(context: modelContext)
         }
         .onChange(of: daySwitchHour) { _, _ in
             // Delay refresh slightly to ensure UserDefaults is fully synchronized
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 refreshId = UUID()
+                WidgetSnapshotPublisher.publish(context: modelContext)
             }
             scheduleDayBoundaryRefresh()
         }
@@ -99,6 +103,9 @@ struct MainTabView: View {
         let interval = max(boundary.timeIntervalSince(now), 1)
         dayChangeTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { _ in
             refreshId = UUID()
+            MainActor.assumeIsolated {
+                WidgetSnapshotPublisher.publish(context: modelContext)
+            }
             scheduleDayBoundaryRefresh()
         }
     }

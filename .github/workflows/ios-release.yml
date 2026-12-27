@@ -22,6 +22,8 @@ env:
   SCHEME: Tally
   APP_NAME: Tally
   BUNDLE_ID: giraycoskun.dev.Tally
+  WIDGET_BUNDLE_ID: giraycoskun.dev.Tally.Widgets
+  APP_GROUP: group.giraycoskun.dev.Tally
   MIN_IOS: "17.0"
 
 jobs:
@@ -145,7 +147,13 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Package and verify the unsigned IPA
+      - name: Ad-hoc sign app and widget with the App Group
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/$APP_NAME.xcarchive/Products/Applications/$APP_NAME.app"
+          ios/scripts/prepare-sideload-app.sh "$APP_PATH" "$APP_GROUP"
+
+      - name: Package and verify the sideload IPA
         id: ipa
         env:
           VERSION: ${{ steps.release.outputs.version }}
@@ -159,8 +167,12 @@ jobs:
           zip -qry "$APP_NAME.ipa" Payload
 
           unzip -l "$APP_NAME.ipa" > "$RUNNER_TEMP/ipa-listing.txt"
-          if grep -q '_CodeSignature' "$RUNNER_TEMP/ipa-listing.txt"; then
-            echo "The IPA contains a code signature; AltStore expects an unsigned build." >&2
+          if grep -q 'embedded.mobileprovision' "$RUNNER_TEMP/ipa-listing.txt"; then
+            echo "The IPA contains a provisioning profile; AltStore expects an unsigned build." >&2
+            exit 1
+          fi
+          if ! grep -q "Payload/$APP_NAME.app/PlugIns/TallyWidgets.appex/TallyWidgets" "$RUNNER_TEMP/ipa-listing.txt"; then
+            echo "The IPA is missing the TallyWidgets extension." >&2
             exit 1
           fi
           unzip -p "$APP_NAME.ipa" "Payload/$APP_NAME.app/Info.plist" > "$RUNNER_TEMP/Info.plist"
@@ -169,6 +181,26 @@ jobs:
           [[ "$IPA_BUNDLE" == "$BUNDLE_ID" ]]
           [[ "$IPA_VERSION" == "$VERSION" ]]
           test -f "$RUNNER_TEMP/ipa/Payload/$APP_NAME.app/$APP_NAME"
+          test -f "$RUNNER_TEMP/ipa/Payload/$APP_NAME.app/PlugIns/TallyWidgets.appex/TallyWidgets"
+          test -f "$RUNNER_TEMP/ipa/Payload/$APP_NAME.app/PlugIns/TallyWidgets.appex/Metadata.appintents/extract.actionsdata"
+
+          # AltStore reads entitlements from the ad-hoc signatures, then re-signs
+          # both bundles and renames the App Group for the user's team.
+          VERIFY_DIR="$RUNNER_TEMP/ipa-verify"
+          rm -rf "$VERIFY_DIR"
+          mkdir -p "$VERIFY_DIR"
+          unzip -q "$APP_NAME.ipa" -d "$VERIFY_DIR"
+          VERIFY_APP="$VERIFY_DIR/Payload/$APP_NAME.app"
+          codesign --verify --deep --strict "$VERIFY_APP"
+          for bundle in "$VERIFY_APP/PlugIns/TallyWidgets.appex" "$VERIFY_APP"; do
+            SIGNATURE="$(codesign -dv "$bundle" 2>&1 | awk -F= '/^Signature=/{sig=$2} END{print sig}')"
+            [[ "$SIGNATURE" == "adhoc" ]]
+            codesign -d --entitlements :- "$bundle" > "$RUNNER_TEMP/signed-entitlements.plist" 2>/dev/null
+            SIGNED_GROUP="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$RUNNER_TEMP/signed-entitlements.plist")"
+            [[ "$SIGNED_GROUP" == "$APP_GROUP" ]]
+          done
+          WIDGET_INFO="$VERIFY_APP/PlugIns/TallyWidgets.appex/Info.plist"
+          [[ "$(plutil -extract CFBundleIdentifier raw "$WIDGET_INFO")" == "$WIDGET_BUNDLE_ID" ]]
 
           SIZE="$(stat -f%z "$APP_NAME.ipa")"
           SHA="$(shasum -a 256 "$APP_NAME.ipa" | awk '{print $1}')"
@@ -197,7 +229,9 @@ jobs:
           {
             echo "## Tally for iOS v$VERSION"
             echo
-            echo "Unsigned IPA for **AltStore**, **SideStore** or a self-signed Xcode build. No paid Apple Developer account is required."
+            echo "Sideload IPA for **AltStore**, **SideStore** or a self-signed Xcode build. No paid Apple Developer account is required."
+            echo
+            echo "The app and **Tally Widgets** extension share an App Group so the Home Screen widget can show your habits. The IPA carries an ad-hoc signature with that App Group so your sideloader can discover and provision it; your own Apple ID replaces that signature when you install."
             echo
             echo "### What's new"
             echo
@@ -209,13 +243,18 @@ jobs:
             echo "2. Download \`Tally.ipa\` below, or add the AltStore source:"
             echo "   \`https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json\`"
             echo "3. In AltStore, open **My Apps**, tap **+**, choose the IPA and sign in with your Apple ID."
-            echo "4. Keep Background App Refresh enabled so AltStore can renew the 7-day free-account signature."
+            echo "4. Keep the **Tally Widgets** extension enabled when signing. Removing it disables the Home Screen widget."
+            echo "5. Keep Background App Refresh enabled so AltStore can renew the 7-day free-account signature."
             echo
-            echo "Free Apple IDs can sign at most three sideloaded apps, and builds expire after seven days unless refreshed."
+            echo "After installing, add the **Tally Today** widget (small or medium) from the Home Screen widget gallery."
+            echo
+            echo "Free Apple IDs can sign at most three sideloaded apps, and builds expire after seven days unless refreshed. The app and widget extension use separate App IDs and share one App Group provisioned by your sideloader."
             echo
             echo "### Build details"
             echo
             echo "- Bundle ID: \`$BUNDLE_ID\`"
+            echo "- Widget bundle ID: \`$WIDGET_BUNDLE_ID\`"
+            echo "- App Group: \`$APP_GROUP\`"
             echo "- Minimum iOS: $MIN_IOS"
             echo "- IPA size: $SIZE bytes"
             echo "- SHA-256: \`$SHA\`"
@@ -253,7 +292,7 @@ jobs:
             exit 1
           fi
 
-      - name: Upload the unsigned IPA to the draft release
+      - name: Upload the sideload IPA to the draft release
         if: steps.stage.outputs.action == 'stage'
         env:
           GH_TOKEN: ${{ github.token }}

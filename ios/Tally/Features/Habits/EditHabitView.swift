@@ -8,6 +8,7 @@ import SwiftData
 
 struct EditHabitView: View {
     @Bindable var habit: Habit
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     
     @State private var name: String
@@ -218,6 +219,8 @@ struct EditHabitView: View {
         habit.periodicStartTime = reminderEnabled && reminderType == .periodic ? periodicStartTime : nil
         habit.periodicEndTime = reminderEnabled && reminderType == .periodic ? periodicEndTime : nil
         habit.periodicIntervalHours = periodicIntervalHours
+        try? modelContext.save()
+        WidgetSnapshotPublisher.publish(context: modelContext)
         
         if reminderEnabled {
             Task {

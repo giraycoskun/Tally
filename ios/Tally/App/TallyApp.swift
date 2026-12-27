@@ -52,8 +52,11 @@ struct TallyApp: App {
 
     private func refreshScheduledReminders() {
         let context = sharedModelContainer.mainContext
-        let descriptor = FetchDescriptor<Habit>()
+        if !WidgetSnapshotPublisher.reconcilePendingToggles(context: context) {
+            WidgetSnapshotPublisher.publish(context: context)
+        }
 
+        let descriptor = FetchDescriptor<Habit>()
         guard let habits = try? context.fetch(descriptor) else {
             return
         }

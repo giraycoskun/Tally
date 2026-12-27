@@ -98,11 +98,11 @@ The landing page's hero **Install app** button calls the browser `beforeinstallp
 
 ## Native iOS installation
 
-Tally is distributed as an unsigned IPA for AltStore and SideStore. Add the source
+Tally is distributed as a sideload IPA for AltStore and SideStore. Add the source
 
 `https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json`
 
-or download `Tally.ipa` from the latest `ios-v*` GitHub release and sign it with your own Apple ID. Free accounts can sign three apps and must refresh every seven days. See [Native iOS](native-ios.md) and `ios/README.md` for details.
+or download `Tally.ipa` from the latest `ios-v*` GitHub release and sign it with your own Apple ID. The IPA carries an ad-hoc signature with the App Group so your sideloader can provision the **Tally Widgets** extension; keep that extension enabled when signing. Free accounts can sign three apps and must refresh every seven days. After installing, add the **Tally Today** widget from the Home Screen widget gallery. See [Native iOS](native-ios.md) and `ios/README.md` for details.
 
 ## Documentation locally
 

@@ -12,32 +12,35 @@ The native client lives in `ios/` and is a SwiftUI app for iOS 17+ backed by Swi
 | --- | --- |
 | `ios/project.yml` | XcodeGen project definition; generates the committed `Tally.xcodeproj` |
 | `ios/Version.xcconfig` | Shared marketing version and build number |
-| `ios/Tally/App/TallyApp.swift` | App entry point, SwiftData container, scene-phase notification cleanup and reminder refresh |
-| `ios/Tally/App/MainTabView.swift` | Tab shell (Habits, Statistics, Settings), theme/tab-bar appearance, day-boundary timer, DEBUG sample data |
+| `ios/Shared/` | `ThemeColor`, `Color(hex:)`, `TallyAppGroup` resolution and the widget snapshot model/store compiled into both app and widget |
+| `ios/Tally/App/TallyApp.swift` | App entry point, SwiftData container, scene-phase notification cleanup, reminder refresh and widget snapshot publish |
+| `ios/Tally/App/MainTabView.swift` | Tab shell (Habits, Statistics, Settings), theme/tab-bar appearance, day-boundary timer, DEBUG sample data, theme/day-boundary snapshot publishes |
 | `ios/Tally/Core/Habit.swift` | SwiftData `Habit` model, enums and computed habit logic |
 | `ios/Tally/Core/HabitEntry.swift` | SwiftData `HabitEntry` model |
-| `ios/Tally/Core/DateService.swift` | Configurable day boundary and effective-day date helpers |
+| `ios/Tally/Core/DateService.swift` | Configurable day boundary and effective-day date helpers (also compiled into the widget) |
 | `ios/Tally/Core/NotificationService.swift` | Local notification planning, scheduling, cancellation and message copy |
 | `ios/Tally/Core/ExportService.swift` | JSON export/import, validation, merge and temp file management |
+| `ios/Tally/Core/WidgetSnapshotPublisher.swift` | Projects SwiftData into the shared snapshot, replays queued widget toggles and reloads widget timelines |
 | `ios/Tally/Core/AppVersion.swift` | Reads marketing version and build number from the bundle |
-| `ios/Tally/Design/AppTheme.swift` | Five theme palettes and `ThemeManager` |
+| `ios/Tally/Design/AppTheme.swift` | `ThemeManager` and `AppTheme` helpers over `ThemeColor` |
 | `ios/Tally/Design/ContributionGridView.swift` | Responsive contribution grid with tappable days |
 | `ios/Tally/Features/Habits/` | `HabitListView`, `AddHabitView`, `EditHabitView`, `HabitDetailView` |
 | `ios/Tally/Features/Statistics/StatisticsView.swift` | Overview cards, weekly chart, rankings and overall activity |
 | `ios/Tally/Features/Settings/SettingsView.swift` | Theme, day boundary, reminders, export/import, about, feedback and reset |
 | `ios/Tally/Resources/` | Asset catalog and Info.plist |
+| `ios/TallyWidgets/` | WidgetKit extension target: bundle, timeline provider, toggle AppIntent, snapshot preview and Today widget views |
 | `ios/TallyTests/`, `ios/TallyUITests/` | Swift Testing unit tests and XCUITest UI tests |
 | `ios/altstore.json`, `ios/altstore/` | AltStore/SideStore source JSON, icon and screenshots |
-| `ios/scripts/` | Changelog extractor and AltStore source updater used by release CI |
+| `ios/scripts/` | Changelog extractor, AltStore source updater and sideload ad-hoc signing helper |
 
-There are no third-party Swift packages. The app target uses bundle id `giraycoskun.dev.Tally`, deployment target iOS 17.0 and Swift 5 language mode. The generated Xcode project is committed so the app opens without XcodeGen; run `xcodegen generate` inside `ios/` after changing `project.yml` or adding files.
+There are no third-party Swift packages. The app target uses bundle id `giraycoskun.dev.Tally`; the widget extension uses `giraycoskun.dev.Tally.Widgets` and embeds in `Tally.app/PlugIns/TallyWidgets.appex`. Both target iOS 17.0 and Swift 5 language mode. The generated Xcode project is committed so the app opens without XcodeGen; run `xcodegen generate` inside `ios/` after changing `project.yml` or adding files.
 
 ## App lifecycle and state
 
 - `TallyApp` creates a SwiftData `ModelContainer` for `Habit` and `HabitEntry`. When launched with `--uitesting`, it uses an in-memory store so UI tests start clean.
-- When the scene becomes active, `TallyApp` clears delivered notifications and resets the badge, then calls `NotificationService.shared.scheduleSmartReminders(for:)` on all fetched habits.
-- `MainTabView` hosts three tabs (`Habits`, `Statistics`, `Settings`), applies tab bar colors from the active theme, schedules a timer for the next day boundary, and re-renders tabs by changing a refresh id when the scene becomes active, the theme changes or the day boundary changes.
-- Debug builds seed deterministic sample habits once on launch (`seededSampleData_v1` in `UserDefaults`) unless `--uitesting` is passed or habits already exist. Release builds skip seeding.
+- When the scene becomes active, `TallyApp` clears delivered notifications and resets the badge, reconciles queued widget toggles into SwiftData (or publishes the widget snapshot when none are queued), then calls `NotificationService.shared.scheduleSmartReminders(for:)` on all fetched habits.
+- `MainTabView` hosts three tabs (`Habits`, `Statistics`, `Settings`), applies tab bar colors from the active theme, schedules a timer for the next day boundary, and re-renders tabs by changing a refresh id when the scene becomes active, the theme changes or the day boundary changes. Its `.task` reconciles pending widget toggles before seeding sample data and publishing the snapshot. Theme and day-boundary changes republish the widget snapshot; the boundary timer also publishes when it fires.
+- Debug builds seed deterministic sample habits once on launch (`seededSampleData_v1` in `UserDefaults`) unless `--uitesting` is passed or habits already exist, then publish the widget snapshot. Release builds skip seeding.
 
 ## SwiftData models and habit logic
 
@@ -62,6 +65,24 @@ There are no third-party Swift packages. The app target uses bundle id `giraycos
 - **Messages:** single reminders use streak/completion-rate messaging; periodic reminders choose a first-of-day, progress-check or completed-today message.
 
 Reminders on the web cannot match durable background scheduling. The shared habit model preserves reminder configuration so JSON exports move plans between clients.
+
+## Home Screen widget
+
+`TallyWidgets` is a WidgetKit extension embedded in `Tally.app/PlugIns/TallyWidgets.appex`. It exposes one static widget, **Tally Today** (`kind = TallyTodayWidget`), in `systemSmall` and `systemMedium`:
+
+- **Small:** a "Today" header with the date, a segmented completion ring (`completed/total` and per-habit colored daily-progress arcs), the last 7 days strip with today outlined, and an action pill for the first unfinished habit (or an "All done today" pill when everything is complete). The pill completes one step, so multi-count daily habits advance one count at a time and the pill moves to the next unfinished habit after the widget reloads.
+- **Medium:** the same summary on the left and up to three leading habit rows plus a `+N more habits` row on the right. Each row shows icon, name, daily or weekly detail, and a check button that toggles completion today (daily multi-count habits advance one count until the target, then reset; weekly habits toggle between 0 and 1). Weekly detail turns green once the weekly target is met.
+- **Empty state:** when the snapshot is missing or has no habits, the widget shows "No habits yet / Open Tally to add one" instead of stale or fabricated data.
+- **Interactive:** buttons use `Button(intent:)` with `TallyWidgetToggleIntent` (`AppIntent`, `isDiscoverable = false`), which runs in the widget extension process without opening Tally. Tapping elsewhere on the widget opens Tally's default Habits screen. Gallery previews use `TallyWidgetSnapshot.preview()`.
+
+### Data flow and updates
+
+- `WidgetSnapshotPublisher` fetches habits sorted by `sortOrder`/`createdAt` and writes `widget-snapshot.json` to the App Group container through `TallyWidgetStore`. The snapshot stores version, generation time, `daySwitchHour`, `themeRaw`, seven effective-day keys ending today and per-habit daily counts normalized like `Habit` (`count > 0 ? count : completed ? 1 : 0`).
+- `TallyWidgetSnapshot.widgetData(at:)` evaluates the snapshot with `DateService` and the snapshot's explicit `daySwitchHour`. It computes Today completion (daily count >= target; weekly count > 0), ring daily progress, weekly totals from keys in the current week, and 7-day completion ratios. If the clock moves behind the snapshot, it keeps showing the snapshot's last day.
+- The timeline provider emits entries for now and the next day boundary with `.atEnd`, so the widget rolls over at the configured switch hour even if the app has not been opened. The app calls `WidgetCenter.shared.reloadTimelines(ofKind:)` after every publish: habit toggle/add/edit/delete, reorder, import, reset, theme change, day-boundary change, foreground activation and the in-app day timer.
+- **Widget taps:** `TallyWidgetToggleIntent` calls `TallyWidgetToggleService.toggle(habitID:)`, which loads the shared snapshot, applies `TallyWidgetSnapshot.toggling(habitID:at:)` with the same completion rules as `Habit.toggleCompletion` (shifting a stale 7-day window to the current display day when needed), saves the snapshot and appends a `TallyWidgetPendingToggle`. WidgetKit reloads the timeline after the intent completes, so the widget shows the new state immediately without opening the app.
+- **Reconciliation:** on launch and whenever the scene becomes active, `WidgetSnapshotPublisher.reconcilePendingToggles(context:)` replays queued toggles in tap order through `Habit.toggleCompletion(for:context:)` on their recorded day keys, then publishes a fresh snapshot without pending operations. Both `TallyApp.refreshScheduledReminders()` and `MainTabView.task` reconcile before publishing; `--uitesting` runs skip widget snapshot reads and writes.
+- **App Group resolution:** both targets declare `group.giraycoskun.dev.Tally` in entitlements and `TallyAppGroupIdentifier`/`ALTAppGroups` in Info.plist. `TallyAppGroup` checks candidates in deterministic order: canonical group, derived groups from `ALTAppGroups` and provisioning-profile App Groups (shortest then lexicographic), then unrelated groups, accepting the first with a non-nil `containerURL(forSecurityApplicationGroupIdentifier:)`. The widget also reads the containing app's Info.plist and `embedded.mobileprovision`, covering AltStore's `ALTAppGroups` rewrite and SideStore's team-suffixed group recorded in the profile. If no group is granted, snapshot writes are skipped and the widget shows its empty state.
 
 ## Export and import
 
@@ -136,17 +157,18 @@ xcodebuild test \
   -only-testing:TallyTests
 ```
 
-Remove `-only-testing:TallyTests` to run the XCUITest UI suite too. See [Testing](testing.md) for what each suite covers and for CI behavior.
+Remove `-only-testing:TallyTests` to run the XCUITest UI suite too. `WidgetTests.swift` covers snapshot evaluation, day-boundary rollover, weekly reset, interactive toggle rules and stale-window shifts, legacy snapshot decoding, pending-toggle reconciliation into SwiftData, App Group candidate resolution, provisioning-profile parsing, SwiftData projection and snapshot store round trips. See [Testing](testing.md) for what each suite covers and for CI behavior.
 
 ## AltStore and SideStore distribution
 
-Tally is not in the App Store. It ships an unsigned IPA with an AltStore source:
+Tally is not in the App Store. It ships a sideload IPA with an AltStore source:
 
 - Source URL: `https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json`
 - Release workflow: `.github/workflows/ios-release.yml`, triggered by `ios-vX.Y.Z` tags or manual dispatch with an existing tag.
 - Free Apple IDs can sign up to three sideloaded apps and provisioning profiles expire after seven days; AltStore/SideStore must refresh the app. Background App Refresh should stay enabled.
+- The app and widget extension use separate App IDs and share one App Group. Keep the **Tally Widgets** extension enabled when signing; removing it or the App Group disables the widget while leaving the app usable.
 
-The release workflow validates that the tag matches `ios-v<major>.<minor>.<patch>`, points to a commit on `main`, matches `MARKETING_VERSION` in `ios/Version.xcconfig` and has a non-empty `## [X.Y.Z]` section in `ios/CHANGELOG.md`. It then regenerates the Xcode project, runs `TallyTests` on an available iPhone simulator, archives an unsigned Release build, packages `Payload/Tally.app` into `Tally.ipa`, checks that no `_CodeSignature` is present and verifies bundle id and version from `Info.plist`. It stages a draft GitHub release with notes and build details, uploads `Tally.ipa`, updates `ios/altstore.json` on `main` with a `[skip ci]` bot commit, uploads the updated source JSON to the release and publishes the release last. Published releases are immutable; if a release is incomplete, bump the version and publish a new tag. See [Deployment and releases](deployment.md) for the full release checklist.
+The release workflow validates that the tag matches `ios-v<major>.<minor>.<patch>`, points to a commit on `main`, matches `MARKETING_VERSION` in `ios/Version.xcconfig` and has a non-empty `## [X.Y.Z]` section in `ios/CHANGELOG.md`. It then regenerates the Xcode project, runs `TallyTests` on an available iPhone simulator, archives an unsigned Release build, and runs `ios/scripts/prepare-sideload-app.sh` to ad-hoc sign `TallyWidgets.appex` then `Tally.app` with only the App Group entitlement. It packages `Payload/Tally.app` into `Tally.ipa`, verifies bundle IDs/version, the widget executable, absence of `embedded.mobileprovision`, ad-hoc signatures and the App Group entitlement on both bundles, records size and SHA-256, and uploads the IPA. It stages a draft GitHub release with notes and build details, uploads `Tally.ipa`, updates `ios/altstore.json` on `main` with a `[skip ci]` bot commit, uploads the updated source JSON to the release and publishes the release last. Published releases are immutable; if a release is incomplete, bump the version and publish a new tag. AltStore/SideStore re-sign both bundles under the user's team and rename the App Group; `TallyAppGroup` resolves the renamed group at runtime. See [Deployment and releases](deployment.md) for the full release checklist.
 
 ## Parity and limitations
 
@@ -163,5 +185,6 @@ The release workflow validates that the tag matches `ios-v<major>.<minor>.<patch
 | Sync account UI | Yes (auth only) | No; local-only app |
 | Offline behavior | Service worker app shell and IndexedDB | Fully offline SwiftData app |
 | Landing page | `/` with interactive demo, manifesto, bento features and PWA/iOS install options | Not applicable |
-| Widgets, Siri/App Intents, APNs | Not applicable | Not included in free-signed build |
-| Distribution | HTTPS-hosted PWA | Unsigned IPA via AltStore/SideStore, seven-day refresh |
+| Home Screen widget | Not applicable | `Tally Today` small/medium with tap-to-complete buttons, shared App Group snapshot and queued toggle replay |
+| Siri/App Intents discovery, Lock Screen widgets, APNs | Not applicable | Not included (the widget toggle intent is private to the widget) |
+| Distribution | HTTPS-hosted PWA | Ad-hoc signed sideload IPA via AltStore/SideStore, re-signed by the user, seven-day refresh |

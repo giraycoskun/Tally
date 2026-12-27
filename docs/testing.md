@@ -44,7 +44,7 @@ xcodebuild test \
   -only-testing:TallyTests
 ```
 
-Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **98 test cases** across unit and UI targets.
+Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **105 test cases** across unit and UI targets.
 
 ### Unit tests (`ios/TallyTests`)
 
@@ -59,6 +59,7 @@ Uses Swift Testing (`@Suite`, `@Test`, `#expect`) with in-memory SwiftData conta
 | `HabitDateBoundaryTests.swift` | Entry creation and toggling across boundaries, duplicate-entry prevention, streaks, weekly progress, completion rates, per-habit isolation, day index duplicate semantics, history preservation after boundary changes |
 | `NotificationServiceTests.swift` | Periodic hour range/interval termination, reminders enabled default, disabled setting, completed habit scheduling tomorrow's reminder |
 | `ExportServiceTests.swift` | JSON encoding/decoding, app version stamping, ISO date format, fractional-second web exports, validation rejects for non-positive targets/intervals and invalid ids/counts/enums, explicit vs missing sort order, export file cleanup, import merge and returned habit list, Equatable behavior |
+| `WidgetTests.swift` | Daily/weekly widget progress, configured day-switch rollover without app launch, weekly reset, interactive toggle rules, stale-window shifts, legacy snapshot decoding, pending-toggle reconciliation into SwiftData, renamed App Group resolution for AltStore/SideStore, provisioning-profile parsing, SwiftData-to-snapshot projection and snapshot store round trips/version rejection |
 
 ### UI tests (`ios/TallyUITests`)
 
@@ -84,7 +85,7 @@ python3 -m venv .venv
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | Push to `main`, PRs to `main`/`dev`, manual dispatch, `workflow_call` | **verify**: `npm ci`, typecheck, lint, tests, build, `npm audit --omit=dev`; **docs**: Python 3.12, install `requirements-docs.txt`, `mkdocs build --strict` |
 | `.github/workflows/pages.yml` | Push to `main`, manual dispatch | Build Material docs with Python 3.12 and deploy the `site` artifact to GitHub Pages |
-| `.github/workflows/ios-release.yml` | `ios-v*.*.*` tags, manual dispatch with an existing tag | Validate tag/version/changelog, regenerate project, run `TallyTests`, archive unsigned app, package/verify IPA, update AltStore source, stage and publish GitHub release |
+| `.github/workflows/ios-release.yml` | `ios-v*.*.*` tags, manual dispatch with an existing tag | Validate tag/version/changelog, regenerate project, run `TallyTests`, archive unsigned app, ad-hoc sign app and widget with the App Group, package/verify IPA, update AltStore source, stage and publish GitHub release |
 
 There is no macOS CI job on pull requests, so run the iOS test suite locally before changing Swift code or models. Local verification before releasing should cover web typecheck/lint/tests/build/audit, the full iOS test suite, and `mkdocs build --strict` when docs change.
 

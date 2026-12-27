@@ -116,6 +116,7 @@ struct HabitListView: View {
                 habit.sortOrder = index
             }
             try? modelContext.save()
+            WidgetSnapshotPublisher.publish(context: modelContext)
         }
         orderedHabits = sortedByCreatedAt
     }
@@ -125,6 +126,7 @@ struct HabitListView: View {
             habit.sortOrder = index
         }
         try? modelContext.save()
+        WidgetSnapshotPublisher.publish(context: modelContext)
     }
 }
 
@@ -370,6 +372,7 @@ struct QuickCompleteButton: View {
                 habit.toggleCompletion(for: DateService.now(), context: modelContext)
                 try? modelContext.save()
                 NotificationService.shared.syncReminderState(for: habit)
+                WidgetSnapshotPublisher.publish(context: modelContext)
             }
         } label: {
             VStack(spacing: 4) {
@@ -521,6 +524,7 @@ struct HabitCardView: View {
                         habit.toggleCompletion(for: DateService.now(), context: modelContext)
                         try? modelContext.save()
                         NotificationService.shared.syncReminderState(for: habit)
+                        WidgetSnapshotPublisher.publish(context: modelContext)
                     }
                 } label: {
                     ZStack {

@@ -22,6 +22,20 @@
                ReferencedContainer = "container:Tally.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "382A7B773046A3311A936524"
+               BuildableName = "TallyWidgets.appex"
+               BlueprintName = "TallyWidgets"
+               ReferencedContainer = "container:Tally.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction

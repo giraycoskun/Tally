@@ -56,6 +56,7 @@ struct SettingsView: View {
                     try? modelContext.save()
                     NotificationService.shared.cancelAllReminders()
                     ExportService.shared.removeAllExportFiles()
+                    WidgetSnapshotPublisher.publish(context: modelContext)
                 }
             } message: {
                 Text("This will permanently delete all habits and their history. This action cannot be undone.")
@@ -81,6 +82,7 @@ struct SettingsView: View {
                         let updatedHabits = ExportService.shared.applyImport(pendingImport, to: habits, context: modelContext)
                         self.pendingImport = nil
                         NotificationService.shared.scheduleSmartReminders(for: updatedHabits)
+                        WidgetSnapshotPublisher.publish(context: modelContext)
                     }
                 }
             } message: {

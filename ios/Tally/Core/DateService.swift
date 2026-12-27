@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import SwiftUI
 
 /// Handles date calculations with configurable day boundary
 /// (e.g., day switches at 3 AM instead of midnight)
@@ -40,10 +39,15 @@ struct DateService {
     /// For example, if daySwitchHour is 3, then 2:30 AM on Jan 5th
     /// is considered part of Jan 4th.
     func effectiveDate(for date: Date = Date()) -> Date {
+        effectiveDate(for: date, daySwitchHour: DateService.daySwitchHour)
+    }
+
+    /// Effective date using an explicit day switch hour, for callers that do not share
+    /// the app's standard UserDefaults (such as the widget extension).
+    func effectiveDate(for date: Date, daySwitchHour switchHour: Int) -> Date {
         let hour = calendar.component(.hour, from: date)
         let minute = calendar.component(.minute, from: date)
         let second = calendar.component(.second, from: date)
-        let switchHour = DateService.daySwitchHour
         
         // If date is exactly at midnight, it's a "day marker" (result of startOfDay),
         // not a real timestamp, so don't transform it
@@ -61,7 +65,12 @@ struct DateService {
     /// Returns the start of the "effective day" for the given date.
     /// This accounts for the day switch hour.
     func startOfEffectiveDay(for date: Date = Date()) -> Date {
-        let effectiveDay = effectiveDate(for: date)
+        startOfEffectiveDay(for: date, daySwitchHour: DateService.daySwitchHour)
+    }
+
+    /// Start of the effective day using an explicit day switch hour.
+    func startOfEffectiveDay(for date: Date, daySwitchHour: Int) -> Date {
+        let effectiveDay = effectiveDate(for: date, daySwitchHour: daySwitchHour)
         return calendar.startOfDay(for: effectiveDay)
     }
     
@@ -79,7 +88,12 @@ struct DateService {
     
     /// Returns the start of the effective week for the given date
     func startOfEffectiveWeek(for date: Date = Date()) -> Date {
-        let effectiveDay = effectiveDate(for: date)
+        startOfEffectiveWeek(for: date, daySwitchHour: DateService.daySwitchHour)
+    }
+
+    /// Start of the effective week using an explicit day switch hour.
+    func startOfEffectiveWeek(for date: Date, daySwitchHour: Int) -> Date {
+        let effectiveDay = effectiveDate(for: date, daySwitchHour: daySwitchHour)
         return calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: effectiveDay))!
     }
 }

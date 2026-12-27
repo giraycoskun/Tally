@@ -72,6 +72,7 @@ Tally is a local-first habit tracker with an installable web app (PWA), a self-h
 - **Contribution grid** — responsive GitHub-style grid with tappable past days, sharing the habit color
 - **Daily and weekly habits** — weekly targets 1–6x per week, multi-completion daily targets
 - **Reminders** — single daily or periodic interval notifications on iOS; configuration and permission requests on the web
+- **Home Screen widget (iOS)** — interactive "Tally Today" widget in small and medium sizes with a tap-to-complete action pill and habit checkmarks, backed by an App Group snapshot and queued toggle replay
 - **Statistics** — streaks, completion rates, weekly progress, behavior strength curve, rankings and overall activity
 - **Themes and day boundary** — five matte themes and a configurable day switch hour (0–6 AM)
 - **JSON export/import** — shared iOS/web export structure
@@ -132,10 +133,11 @@ xcodebuild test -project Tally.xcodeproj -scheme Tally \
 5. **Day boundary** — configurable day switch hour (0–6 AM) in Settings. Use `DateService.shared` (iOS) or `src/web/utils/date.ts` (web).
 6. **Sync server is auth-only** — connecting a sync account does not yet sync habit data; web data remains in local IndexedDB and iOS data in local SwiftData.
 7. **Release tags** — both clients share one semantic version (`package.json` and `ios/Version.xcconfig`); web/server use `vX.Y.Z`; native iOS uses `ios-vX.Y.Z`. The AltStore source is `ios/altstore.json`.
-8. **Assets and paths** — iOS sources belong under `ios/Tally` by layer/feature; new files should be placed in the matching folder and added to the XcodeGen project with `xcodegen generate`.
+8. **Assets and paths** — iOS sources belong under `ios/Tally` by layer/feature, shared app/widget code under `ios/Shared`, and widget extension code under `ios/TallyWidgets`; add new files with `xcodegen generate`.
+9. **Widget data sharing** — the app writes `widget-snapshot.json` into `group.giraycoskun.dev.Tally`; `TallyAppGroup` resolves renamed App Groups after AltStore/SideStore re-signing. Republish the snapshot via `WidgetSnapshotPublisher.publish(context:)` after new habit mutation paths. Widget buttons run `TallyWidgetToggleIntent` in the extension, mutate the snapshot immediately and queue pending toggles that `WidgetSnapshotPublisher.reconcilePendingToggles(context:)` replays into SwiftData on launch/foreground.
 
 ## Future Improvements
-- [ ] Widget support for quick completion
+- [x] Interactive widget controls for quick completion
 - [ ] iCloud sync
 - [ ] Habit data sync between web/iOS and the self-hosted server
 - [ ] Habit categories/groups

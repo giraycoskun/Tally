@@ -18,6 +18,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
+    TALLY_APP_GROUP_ID: group.giraycoskun.dev.Tally
 
 targets:
   Tally:
@@ -27,17 +28,50 @@ targets:
       - path: Tally
         excludes:
           - Resources/Info.plist
+          - Tally.entitlements
+      - path: Shared
+    dependencies:
+      - target: TallyWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: giraycoskun.dev.Tally
         PRODUCT_NAME: Tally
         INFOPLIST_FILE: Tally/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Tally/Tally.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SWIFT_EMIT_LOC_STRINGS: YES
+        ENABLE_PREVIEWS: YES
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+
+  TallyWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: TallyWidgets
+        excludes:
+          - Info.plist
+          - TallyWidgets.entitlements
+      - path: Shared
+      - path: Tally/Core/DateService.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: giraycoskun.dev.Tally.Widgets
+        PRODUCT_NAME: TallyWidgets
+        INFOPLIST_FILE: TallyWidgets/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: TallyWidgets/TallyWidgets.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
         SWIFT_EMIT_LOC_STRINGS: YES
         ENABLE_PREVIEWS: YES
         SWIFT_APPROACHABLE_CONCURRENCY: YES
@@ -75,6 +109,7 @@ schemes:
     build:
       targets:
         Tally: all
+        TallyWidgets: all
         TallyTests: [test]
         TallyUITests: [test]
     run:
@@ -91,6 +126,7 @@ schemes:
     build:
       targets:
         Tally: all
+        TallyWidgets: all
     run:
       config: Release
     archive:
