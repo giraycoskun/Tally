@@ -26,6 +26,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/Tally/releases/download/ios-v1.4.1/Tally.ipa",
+          "size": 4592500,
+          "version": "1.4.1",
+          "date": "2026-12-27T14:47:27Z",
+          "localizedDescription": "Tally Today Home Screen widget in small and medium sizes with tap-to-complete controls: the small action pill completes the next unfinished habit (advancing multi-count habits one step at a time and showing \"All done today\" when complete), and medium checkmarks toggle completion for today including undo. Widget taps update the shared App Group snapshot immediately and queue pending toggles that Tally replays into SwiftData on launch or foreground.\nNotifications tab with an unread badge and local notification history, permission guidance, unread rows, a Settings notification history link and tap-to-open habit routing. Foreground reminders present banners and are recorded in the inbox.\nDelivered notifications stay in Notification Center when Tally opens; only the app icon badge resets on activation. Delivered notifications are synced into the inbox on launch and foreground activation.\nSideload IPA builds ad-hoc sign Tally and the Tally Widgets extension with the shared App Group and verify the widget extension, App Intents metadata, ad-hoc signatures and the App Group entitlement.\nReminder rescheduling no longer races with asynchronous cancellation and deletes newly scheduled notifications.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/Tally/releases/download/ios-v1.4.0/Tally.ipa",
           "size": 4352744,
           "version": "1.4.0",
