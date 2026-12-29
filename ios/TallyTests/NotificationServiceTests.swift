@@ -6,6 +6,7 @@
 import Testing
 import Foundation
 import SwiftData
+import UserNotifications
 @testable import Tally
 
 @Suite(.serialized)
@@ -114,6 +115,49 @@ struct NotificationServiceTests {
         #expect(NotificationService.habitId(fromNotificationIdentifier: "short") == nil)
         #expect(NotificationService.habitId(fromNotificationIdentifier: "not-a-uuid-but-long-enough-identifier") == nil)
     }
+
+    @Test @MainActor func importPromptsForNotificationPermissionOnlyWhenRemindersNeedIt() {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: NotificationService.notificationsEnabledKey)
+        defer {
+            if let previous {
+                defaults.set(previous, forKey: NotificationService.notificationsEnabledKey)
+            } else {
+                defaults.removeObject(forKey: NotificationService.notificationsEnabledKey)
+            }
+        }
+
+        let reminderHabit = Habit(name: "With reminder", reminderEnabled: true)
+        let plainHabit = Habit(name: "No reminder", reminderEnabled: false)
+
+        defaults.set(true, forKey: NotificationService.notificationsEnabledKey)
+        #expect(NotificationService.shouldRequestNotificationPermissionOnImport(
+            habits: [reminderHabit],
+            authorizationStatus: .notDetermined
+        ))
+        #expect(NotificationService.shouldRequestNotificationPermissionOnImport(
+            habits: [plainHabit, reminderHabit],
+            authorizationStatus: .notDetermined
+        ))
+        #expect(!NotificationService.shouldRequestNotificationPermissionOnImport(
+            habits: [plainHabit],
+            authorizationStatus: .notDetermined
+        ))
+        #expect(!NotificationService.shouldRequestNotificationPermissionOnImport(
+            habits: [reminderHabit],
+            authorizationStatus: .denied
+        ))
+        #expect(!NotificationService.shouldRequestNotificationPermissionOnImport(
+            habits: [reminderHabit],
+            authorizationStatus: .authorized
+        ))
+
+        defaults.set(false, forKey: NotificationService.notificationsEnabledKey)
+        #expect(!NotificationService.shouldRequestNotificationPermissionOnImport(
+            habits: [reminderHabit],
+            authorizationStatus: .notDetermined
+        ))
+    }
 }
 
 @Suite(.serialized)
@@ -221,6 +265,59 @@ struct NotificationInboxTests {
 
         afterMarkAll.removeAll()
         #expect(NotificationInbox(defaults: defaults).records.isEmpty)
+    }
+
+    @Test @MainActor func mergingRestoredHistoryPreservesExistingReadStateAndDeduplicates() {
+        let (inbox, defaults, suiteName) = makeInbox()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let habitId = UUID()
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let identifier = "\(habitId.uuidString)-single-0"
+        let existing = inbox.record(
+            identifier: identifier,
+            habitId: habitId,
+            title: "Hydrate",
+            body: "Body",
+            deliveredAt: base
+        )
+        let readAt = base.addingTimeInterval(30)
+        inbox.markRead(id: existing.id, at: readAt)
+
+        let sameIdUnread = NotificationRecord(
+            id: existing.id,
+            notificationIdentifier: identifier,
+            habitId: habitId,
+            title: "Hydrate",
+            body: "Body",
+            deliveredAt: base,
+            readAt: nil
+        )
+        let nearbyDuplicate = NotificationRecord(
+            id: UUID(),
+            notificationIdentifier: identifier,
+            habitId: habitId,
+            title: "Hydrate",
+            body: "Body",
+            deliveredAt: base.addingTimeInterval(2),
+            readAt: base.addingTimeInterval(40)
+        )
+        let imported = NotificationRecord(
+            id: UUID(),
+            notificationIdentifier: "deleted-habit-single-0",
+            habitId: nil,
+            title: "Earlier reminder",
+            body: "Body",
+            deliveredAt: base.addingTimeInterval(-120),
+            readAt: nil
+        )
+
+        inbox.merge([sameIdUnread, nearbyDuplicate, imported])
+
+        #expect(inbox.records.count == 2)
+        #expect(inbox.records.first { $0.id == existing.id }?.readAt == readAt)
+        #expect(inbox.records.contains { $0.notificationIdentifier == "deleted-habit-single-0" })
+        #expect(NotificationInbox(defaults: defaults).records == inbox.records)
     }
 
     @Test @MainActor func recentHistoryIsCappedAndSortedNewestFirst() {

@@ -255,6 +255,23 @@ class NotificationService: NSObject {
         }
     }
     
+    static func shouldRequestNotificationPermissionOnImport(
+        habits: [Habit],
+        authorizationStatus: UNAuthorizationStatus
+    ) -> Bool {
+        isRemindersEnabled &&
+            authorizationStatus == .notDetermined &&
+            habits.contains { $0.reminderEnabled }
+    }
+
+    func restoreRemindersAfterImport(for habits: [Habit]) async {
+        let status = await authorizationStatus()
+        if Self.shouldRequestNotificationPermissionOnImport(habits: habits, authorizationStatus: status) {
+            _ = await requestPermission()
+        }
+        scheduleSmartReminders(for: habits)
+    }
+
     func scheduleSmartReminders(for habits: [Habit]) {
         guard Self.isRemindersEnabled else {
             cancelAllReminders()

@@ -19,12 +19,12 @@ Vitest is configured in `vitest.config.ts` with `environment: "node"`, `tests/**
 | --- | --- | --- |
 | `tests/habitLogic.test.ts` | 13 | Day-boundary effective dates, daily target toggling, daily and weekly streaks, completion rate caps and effective days, non-positive weekly targets, contribution grid generation, duplicate-day grid semantics, app statistics, weekly behavior curve projection |
 | `tests/repository.test.ts` | 6 | Settings persistence in IndexedDB, habit creation/toggling/deleting with cascaded entries, explicit reorder persistence, legacy shared sort-order normalization by creation date, serialized overlapping toggles and increments |
-| `tests/exportService.test.ts` | 5 | Shared package version stamping on exports, uppercase iOS UUID matching and lowercase canonical storage, atomic rejection of invalid imports, malformed fields and collection bounds |
+| `tests/exportService.test.ts` | 8 | Shared package version stamping on exports, full round trip of habits, ordering, entries and settings into an empty database, legacy exports without settings preserving preferences, atomic rejection of invalid settings and imports, uppercase iOS UUID matching and lowercase canonical storage, malformed fields and collection bounds |
 | `tests/syncAuthService.test.ts` | 4 | Client disconnect behavior: confirmed logout deletes local account, `401` treated as disconnected, unreachable server keeps local account, explicit `forceLocal` fallback |
 | `tests/server/auth.test.ts` | 10 | Username normalization, registration and one-time sync code, case-insensitive duplicate and race handling, registration disable flag, per-source registration limit and concurrency cap, login plus authenticated session listing/logout, per-source failure isolation, trusted vs untrusted `X-Forwarded-For` |
 | `tests/server/health.test.ts` | 1 | `/api/health` response with migrated in-memory SQLite |
 
-Total at this revision: **39 tests across 6 files**.
+Total at this revision: **42 tests across 6 files**.
 
 ### Test patterns
 
@@ -44,7 +44,7 @@ xcodebuild test \
   -only-testing:TallyTests
 ```
 
-Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **117 test cases** across unit and UI targets (87 unit tests and 30 UI tests, 33 UI test executions including launch variants).
+Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **123 test cases** across unit and UI targets (93 unit tests and 30 UI tests, 33 UI test executions including launch variants).
 
 ### Unit tests (`ios/TallyTests`)
 
@@ -57,8 +57,8 @@ Uses Swift Testing (`@Suite`, `@Test`, `#expect`) with in-memory SwiftData conta
 | `DateServiceTests.swift` | Midnight day-marker guard, pre/post-boundary effective dates, week/day starts, boundary setting changes |
 | `HabitEnumsTests.swift` | `HabitFrequency`, `ReminderType` and frequency raw values, descriptions, Codable round trips |
 | `HabitDateBoundaryTests.swift` | Entry creation and toggling across boundaries, duplicate-entry prevention, streaks, weekly progress, completion rates, per-habit isolation, day index duplicate semantics, history preservation after boundary changes |
-| `NotificationServiceTests.swift` | Periodic hour range/interval termination, reminders enabled default, disabled setting, completed habit scheduling tomorrow's reminder, habit-id parsing from current and legacy identifiers, notification inbox deduplication, unread/read state, persistence and 100-record cap |
-| `ExportServiceTests.swift` | JSON encoding/decoding, app version stamping, ISO date format, fractional-second web exports, validation rejects for non-positive targets/intervals and invalid ids/counts/enums, explicit vs missing sort order, export file cleanup, import merge and returned habit list, Equatable behavior |
+| `NotificationServiceTests.swift` | Periodic hour range/interval termination, reminders enabled default, disabled setting, completed habit scheduling tomorrow's reminder, import notification-permission prompt conditions, habit-id parsing from current and legacy identifiers, notification inbox deduplication, unread/read state, persistence and 100-record cap, restored-history merge preserving existing read state and deduplicating |
+| `ExportServiceTests.swift` | JSON encoding/decoding, app version stamping, ISO date format, fractional-second web exports, clean-install round trip of habits, ordering, completion history, reminders, settings and notification history, legacy exports preserving preferences/history, pending widget toggle reconciliation before export, validation rejects for non-positive targets/intervals and invalid ids/counts/enums/settings/history, explicit vs missing sort order, export file cleanup, import merge and returned habit list, Equatable behavior |
 | `WidgetTests.swift` | Daily/weekly widget progress, configured day-switch rollover without app launch, weekly reset, interactive toggle rules, stale-window shifts, legacy snapshot decoding, pending-toggle reconciliation into SwiftData, renamed App Group resolution for AltStore/SideStore, provisioning-profile parsing, SwiftData-to-snapshot projection and snapshot store round trips/version rejection |
 
 ### UI tests (`ios/TallyUITests`)

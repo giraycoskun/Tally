@@ -92,12 +92,14 @@ Reminders on the web cannot match durable background scheduling. The shared habi
 
 ## Export and import
 
-`ExportService.shared` operates on Codable `ExportData`, `ExportableHabit` and `ExportableHabitEntry` structures matching the web JSON format:
+`ExportService.shared` operates on Codable `ExportData`, `ExportableHabit`, `ExportableHabitEntry`, `ExportSettings` and `ExportableNotificationRecord` structures matching the web JSON format, plus iOS preferences and notification inbox history:
 
 - **Dates:** ISO-8601 encoding; the decoder accepts both plain timestamps (`2026-02-07T12:00:00Z`) and web fractional-second timestamps.
 - **Sort order compatibility:** `ExportableHabit` records `hasExplicitSortOrder` separately from the decoded `sortOrder` default of `0`. Missing sort order appends imported habits; explicit values (including 0) are applied to new and existing habits.
-- **Validation:** rejects invalid root/export dates, more than 1,000 habits, more than 50,000 entries per habit, malformed ids, names/icons, colors, invalid booleans/integers, non-positive weekly targets or periodic intervals, invalid reminder types, more than 64 reminder times, invalid dates and invalid identifier bounds. Periodic reminders with reminders enabled require valid start and end times.
-- **Merge:** `applyImport(_:to:context:)` matches existing habits by UUID, updates matching fields and entries, inserts new habits and entries, saves the context and returns the combined habit list (existing plus inserted). `SettingsView` passes that returned list to `scheduleSmartReminders` after import.
+- **Preferences and history:** exports include `settings` (`selectedTheme`, `daySwitchHour`, `notificationsEnabled`) and `notificationHistory` copied from `UserDefaults` / `NotificationInbox`. Imports restore present settings and merge history into `NotificationInbox`, preserving existing read state and deduplicating records. Legacy exports omit both fields and leave the receiving device untouched.
+- **Validation:** rejects invalid root/export dates, more than 1,000 habits, more than 50,000 entries per habit, malformed ids, names/icons, colors, invalid booleans/integers, non-positive weekly targets or periodic intervals, invalid reminder types, more than 64 reminder times, invalid dates and invalid identifier bounds. Periodic reminders with reminders enabled require valid start and end times. Settings must use a known theme and `daySwitchHour` 0–6; notification history is capped at 100 records with bounded strings, valid UUIDs and dates.
+- **Merge:** `applyImport(_:to:context:defaults:inbox:)` matches existing habits by UUID, updates matching fields and entries, inserts new habits and entries, saves the context, applies settings and merges notification history, and returns the combined habit list (existing plus inserted). `SettingsView` republishes the widget snapshot and calls `restoreRemindersAfterImport`, which requests notification permission when restored reminders need it and authorization is still undetermined, then schedules reminders.
+- **Export preparation:** Settings reconciles queued widget toggles with `WidgetSnapshotPublisher.reconcilePendingToggles` before reading habits, so recent widget taps are included in the file.
 - **Files:** exports are written to the temporary directory as `tally-export-YYYY-MM-DD.json` and shared with `UIActivityViewController`. `removeExportFile` and `removeAllExportFiles` only delete files with the `tally-export-` prefix and `.json` extension.
 
 ## Screens and user flows

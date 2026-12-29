@@ -88,7 +88,11 @@ open Tally.xcodeproj
   Delivered notifications stay in iOS Notification Center; only the app icon
   badge resets when Tally becomes active.
 - **Export/import.** `ExportService.shared` encodes and decodes JSON compatible
-  with the web app's export structure.
+  with the web app's export structure, including preferences and the
+  notification inbox history, and reconciles pending widget toggles before
+  exporting. Import merges habits, history and preferences and republishes the
+  widget snapshot; notification permission and widget placement remain
+  device-managed.
 - **Theme.** `ThemeColor` (in `Shared/`) and `AppTheme` provide the five matte
   palettes, stored under the `selectedTheme` app storage key. The widget reads
   the selected theme from the snapshot.

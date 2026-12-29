@@ -83,12 +83,14 @@ struct SettingsView: View {
                     if let pendingImport {
                         let updatedHabits = ExportService.shared.applyImport(pendingImport, to: habits, context: modelContext)
                         self.pendingImport = nil
-                        NotificationService.shared.scheduleSmartReminders(for: updatedHabits)
                         WidgetSnapshotPublisher.publish(context: modelContext)
+                        Task {
+                            await NotificationService.shared.restoreRemindersAfterImport(for: updatedHabits)
+                        }
                     }
                 }
             } message: {
-                Text("Importing will merge with existing habits and history. Existing items with the same ID will be updated.")
+                Text("Importing will merge habits and notification history, restore preferences, and update existing items with the same ID.")
             }
             .alert("Import Failed", isPresented: $showingImportError) {
                 Button("OK", role: .cancel) {}
@@ -213,7 +215,12 @@ struct SettingsView: View {
         Section("Data") {
             Button {
                 do {
-                    let url = try ExportService.shared.generateExportURL(habits: habits)
+                    WidgetSnapshotPublisher.reconcilePendingToggles(context: modelContext)
+                    let descriptor = FetchDescriptor<Habit>(
+                        sortBy: [SortDescriptor(\Habit.sortOrder), SortDescriptor(\Habit.createdAt)]
+                    )
+                    let currentHabits = (try? modelContext.fetch(descriptor)) ?? habits
+                    let url = try ExportService.shared.generateExportURL(habits: currentHabits)
                     exportItem = ExportItem(url: url)
                 } catch {
                     exportError = error.localizedDescription

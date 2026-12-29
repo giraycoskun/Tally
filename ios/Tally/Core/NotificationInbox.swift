@@ -99,6 +99,31 @@ final class NotificationInbox: ObservableObject {
         }
     }
 
+    func merge(_ incoming: [NotificationRecord]) {
+        guard !incoming.isEmpty else { return }
+        var merged = records
+        for record in incoming {
+            if let index = merged.firstIndex(where: { existing in
+                existing.id == record.id ||
+                    (existing.notificationIdentifier == record.notificationIdentifier &&
+                        abs(existing.deliveredAt.timeIntervalSince(record.deliveredAt)) < 60)
+            }) {
+                if merged[index].readAt == nil, let readAt = record.readAt {
+                    merged[index].readAt = readAt
+                }
+            } else {
+                merged.append(record)
+            }
+        }
+        merged.sort { $0.deliveredAt > $1.deliveredAt }
+        if merged.count > Self.maxRecords {
+            merged.removeLast(merged.count - Self.maxRecords)
+        }
+        guard merged != records else { return }
+        records = merged
+        persist()
+    }
+
     func removeAll() {
         guard !records.isEmpty else { return }
         records.removeAll()

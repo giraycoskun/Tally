@@ -104,6 +104,22 @@ Both clients export an `ExportData` object:
 {
   "exportedAt": "2026-12-21T09:00:00.000Z",
   "appVersion": "1.4.1",
+  "settings": {
+    "selectedTheme": "Teal",
+    "daySwitchHour": 3,
+    "notificationsEnabled": true
+  },
+  "notificationHistory": [
+    {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "notificationIdentifier": "11111111-1111-4111-8111-111111111111-single-0",
+      "habitId": "11111111-1111-4111-8111-111111111111",
+      "title": "Time for Read",
+      "body": "Don't break the chain!",
+      "deliveredAt": "2026-12-20T09:30:00.000Z",
+      "readAt": "2026-12-20T09:31:00.000Z"
+    }
+  ],
   "habits": [
     {
       "id": "11111111-1111-4111-8111-111111111111",
@@ -143,6 +159,10 @@ Both clients export an `ExportData` object:
 - **Explicit `sortOrder: 0`:** treated as a real value by both clients, so imported ordering can move an existing habit to the first position.
 - **Legacy `reminderTime`:** kept in the schema for compatibility; new reminder plans use `reminderTimes` or periodic start/end/interval fields.
 - **`appVersion`:** web exports use the shared `package.json` version via `__APP_VERSION__`; iOS exports use `AppVersion.version` from the app bundle. Validation accepts older versions such as `1.0.0` and `1.0.0-web`.
+- **Optional `settings`:** newer exports include `{ selectedTheme, daySwitchHour, notificationsEnabled }` so a reinstall restores theme, day boundary and the reminders toggle. Older exports omit it; importing them leaves the receiving device's preferences untouched. Imports that include settings replace the stored values.
+- **iOS-only `notificationHistory`:** iOS exports the device's recent reminder inbox (up to 100 records) with unread/read state. Import merges records into the local inbox without clearing existing history or marking already-read items unread. Older exports without the field leave history untouched. Web ignores the field because the PWA has no reminder inbox.
+- **Device-only data is not exported:** web sync accounts, device profiles and session tokens stay on the originating device. Reminder permission, iOS delivered notifications in Notification Center, the iOS notification authorization state, and widget placement are system state that cannot be transferred in JSON.
+
 
 ### Validation limits
 
@@ -162,11 +182,16 @@ Both clients validate imports before applying changes. The web implementation is
 | Periodic interval hours | 1 to 24; non-positive values rejected by iOS validation |
 | `sortOrder` | 0 to 1,000,000 |
 | Entry count | 0 to 1,000 in web validation; iOS rejects counts above 1,000 |
+| `settings.daySwitchHour` | 0 to 6 |
+| `settings.selectedTheme` | One of `Purple`, `Blue`, `Green`, `Orange`, `Teal` |
+| `notificationHistory` (iOS) | At most 100 records; UUID ids, notification id up to 200 characters, title up to 200, body up to 2,000 |
 
 ### Import behavior
 
-- **Web (`importData`)** validates the entire document first, then merges in one transaction. Habits and entries with matching ids are updated; new records are inserted. No existing data is touched when validation fails.
-- **iOS (`applyImport`)** validates the document, merges existing habits by UUID, inserts new habits and entries with matching ids, saves the SwiftData context, and returns the combined habit list so Settings can reschedule reminders. Reminders disabled in imported habits are cancelled after import.
+- **Web (`importData`)** validates the entire document first, then merges in one transaction. Habits and entries with matching ids are updated; new records are inserted. Optional settings replace stored preferences in the same transaction; legacy exports without settings leave them unchanged. No existing data is touched when validation fails.
+- **iOS (`applyImport`)** validates the document, merges existing habits by UUID, inserts new habits and entries with matching ids, saves the SwiftData context, restores optional preferences and merges notification history, and returns the combined habit list so Settings can reschedule reminders. Reminders disabled in imported habits are cancelled after import. Legacy exports without settings or notification history leave those stores untouched.
+- **iOS export preparation:** exporting reconciles queued widget toggles into SwiftData first so recent Home Screen widget actions are included in the JSON file.
+- **iOS restore limits:** importing requests notification permission when reminders are enabled, permission is still undetermined and at least one restored habit has reminders. Reminders are rescheduled afterward; if permission is denied, the Notifications tab links to iOS Settings. Widget placement must be re-added by the user after reinstall.
 
 ### Reset behavior
 

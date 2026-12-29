@@ -144,10 +144,68 @@ struct ExportableHabit: Codable, Equatable {
     }
 }
 
+struct ExportSettings: Codable, Equatable {
+    let selectedTheme: String
+    let daySwitchHour: Int
+    let notificationsEnabled: Bool
+}
+
+struct ExportableNotificationRecord: Codable, Equatable {
+    let id: String
+    let notificationIdentifier: String
+    let habitId: String?
+    let title: String
+    let body: String
+    let deliveredAt: Date
+    let readAt: Date?
+}
+
 struct ExportData: Codable, Equatable {
     let exportedAt: Date
     let appVersion: String
+    let settings: ExportSettings?
+    let notificationHistory: [ExportableNotificationRecord]
     let habits: [ExportableHabit]
+
+    enum CodingKeys: String, CodingKey {
+        case exportedAt
+        case appVersion
+        case settings
+        case notificationHistory
+        case habits
+    }
+
+    init(
+        exportedAt: Date,
+        appVersion: String,
+        settings: ExportSettings? = nil,
+        notificationHistory: [ExportableNotificationRecord] = [],
+        habits: [ExportableHabit]
+    ) {
+        self.exportedAt = exportedAt
+        self.appVersion = appVersion
+        self.settings = settings
+        self.notificationHistory = notificationHistory
+        self.habits = habits
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        exportedAt = try container.decode(Date.self, forKey: .exportedAt)
+        appVersion = try container.decode(String.self, forKey: .appVersion)
+        settings = try container.decodeIfPresent(ExportSettings.self, forKey: .settings)
+        notificationHistory = try container.decodeIfPresent([ExportableNotificationRecord].self, forKey: .notificationHistory) ?? []
+        habits = try container.decode([ExportableHabit].self, forKey: .habits)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(exportedAt, forKey: .exportedAt)
+        try container.encode(appVersion, forKey: .appVersion)
+        try container.encodeIfPresent(settings, forKey: .settings)
+        try container.encode(notificationHistory, forKey: .notificationHistory)
+        try container.encode(habits, forKey: .habits)
+    }
 }
 
 class ExportService {
@@ -186,6 +244,30 @@ class ExportService {
         )
     }
     
+    func settings(from defaults: UserDefaults = .standard) -> ExportSettings {
+        let selectedTheme = ThemeColor(rawValue: defaults.string(forKey: "selectedTheme") ?? "") ?? .purple
+        let rawHour = defaults.object(forKey: "daySwitchHour") as? Int ?? 0
+        let daySwitchHour = min(max(rawHour, 0), 6)
+        let notificationsEnabled = defaults.object(forKey: NotificationService.notificationsEnabledKey) as? Bool ?? true
+        return ExportSettings(
+            selectedTheme: selectedTheme.rawValue,
+            daySwitchHour: daySwitchHour,
+            notificationsEnabled: notificationsEnabled
+        )
+    }
+
+    func exportableNotificationRecord(from record: NotificationRecord) -> ExportableNotificationRecord {
+        ExportableNotificationRecord(
+            id: record.id.uuidString,
+            notificationIdentifier: record.notificationIdentifier,
+            habitId: record.habitId?.uuidString,
+            title: record.title,
+            body: record.body,
+            deliveredAt: record.deliveredAt,
+            readAt: record.readAt
+        )
+    }
+
     func encodeToJSON(exportData: ExportData) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -223,6 +305,43 @@ class ExportService {
         }
         guard exportData.habits.count <= 1000 else {
             throw ExportValidationError(message: "The export contains too many habits.")
+        }
+        if let settings = exportData.settings {
+            guard ThemeColor(rawValue: settings.selectedTheme) != nil else {
+                throw ExportValidationError(message: "The export theme is invalid.")
+            }
+            guard (0...6).contains(settings.daySwitchHour) else {
+                throw ExportValidationError(message: "The export day boundary is invalid.")
+            }
+        }
+        guard exportData.notificationHistory.count <= NotificationInbox.maxRecords else {
+            throw ExportValidationError(message: "The export contains too many notifications.")
+        }
+
+        var notificationIds = Set<UUID>()
+        for (index, notification) in exportData.notificationHistory.enumerated() {
+            let label = "Notification \(index + 1)"
+            guard let notificationId = UUID(uuidString: notification.id), notificationIds.insert(notificationId).inserted else {
+                throw ExportValidationError(message: "\(label) has an invalid or duplicate identifier.")
+            }
+            guard !notification.notificationIdentifier.isEmpty, notification.notificationIdentifier.count <= 200 else {
+                throw ExportValidationError(message: "\(label) has an invalid notification identifier.")
+            }
+            guard notification.title.count <= 200 else {
+                throw ExportValidationError(message: "\(label) has an invalid title.")
+            }
+            guard notification.body.count <= 2000 else {
+                throw ExportValidationError(message: "\(label) has an invalid body.")
+            }
+            guard validDate(notification.deliveredAt) else {
+                throw ExportValidationError(message: "\(label) has an invalid delivery date.")
+            }
+            if let readAt = notification.readAt, !validDate(readAt) {
+                throw ExportValidationError(message: "\(label) has an invalid read date.")
+            }
+            if let habitId = notification.habitId, UUID(uuidString: habitId) == nil {
+                throw ExportValidationError(message: "\(label) has an invalid habit identifier.")
+            }
         }
 
         var habitIds = Set<UUID>()
@@ -309,7 +428,13 @@ class ExportService {
 
     @MainActor
     @discardableResult
-    func applyImport(_ exportData: ExportData, to existingHabits: [Habit], context: ModelContext) -> [Habit] {
+    func applyImport(
+        _ exportData: ExportData,
+        to existingHabits: [Habit],
+        context: ModelContext,
+        defaults: UserDefaults = .standard,
+        inbox: NotificationInbox = .shared
+    ) -> [Habit] {
         var habitsById: [UUID: Habit] = [:]
         existingHabits.forEach { habit in
             habitsById[habit.id] = habit
@@ -396,23 +521,57 @@ class ExportService {
         }
 
         try? context.save()
+
+        if let settings = exportData.settings {
+            defaults.set(settings.selectedTheme, forKey: "selectedTheme")
+            defaults.set(settings.daySwitchHour, forKey: "daySwitchHour")
+            defaults.set(settings.notificationsEnabled, forKey: NotificationService.notificationsEnabledKey)
+        }
+
+        if !exportData.notificationHistory.isEmpty {
+            let records = exportData.notificationHistory.compactMap { notification -> NotificationRecord? in
+                guard let id = UUID(uuidString: notification.id) else { return nil }
+                let habitId = notification.habitId.flatMap(UUID.init(uuidString:))
+                return NotificationRecord(
+                    id: id,
+                    notificationIdentifier: notification.notificationIdentifier,
+                    habitId: habitId,
+                    title: notification.title,
+                    body: notification.body,
+                    deliveredAt: notification.deliveredAt,
+                    readAt: notification.readAt
+                )
+            }
+            inbox.merge(records)
+        }
+
         return Array(habitsById.values)
     }
     
-    func exportToJSON(habits: [Habit]) throws -> Data {
+    func exportToJSON(
+        habits: [Habit],
+        defaults: UserDefaults = .standard,
+        inbox: NotificationInbox = .shared
+    ) throws -> Data {
         let exportableHabits = habits.map { convertToExportable(habit: $0) }
         
         let exportData = ExportData(
             exportedAt: Date(),
             appVersion: AppVersion.version,
+            settings: settings(from: defaults),
+            notificationHistory: inbox.records.map { exportableNotificationRecord(from: $0) },
             habits: exportableHabits
         )
         
         return try encodeToJSON(exportData: exportData)
     }
     
-    func generateExportURL(habits: [Habit]) throws -> URL {
-        let data = try exportToJSON(habits: habits)
+    func generateExportURL(
+        habits: [Habit],
+        defaults: UserDefaults = .standard,
+        inbox: NotificationInbox = .shared
+    ) throws -> URL {
+        let data = try exportToJSON(habits: habits, defaults: defaults, inbox: inbox)
         
         let dateFormatter = DateFormatter()
         dateFormatter.dateFormat = "yyyy-MM-dd"

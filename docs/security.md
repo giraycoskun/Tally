@@ -62,7 +62,7 @@ flowchart TB
 
 ## PWA and local data controls
 
-- **Import validation:** `validateExportData` runs before writing anything and enforces object shapes, ISO dates, hex colors, bounded strings, bounded collections (1,000 habits, 50,000 entries per habit, 64 reminder times) and integer ranges. Invalid imports leave existing data untouched.
+- **Import validation:** `validateExportData` runs before writing anything and enforces object shapes, ISO dates, hex colors, bounded strings, bounded collections (1,000 habits, 50,000 entries per habit, 64 reminder times) and integer ranges, including optional `settings` (known theme, day boundary 0–6, boolean reminders toggle). Invalid imports leave existing data untouched. iOS additionally validates restored notification history (up to 100 records with bounded strings, valid UUIDs and dates).
 - **Identifier canonicalization:** UUIDs are normalized to lowercase during web import, preventing duplicate records from case differences between iOS and web exports.
 - **Service worker:** precaches the app shell and uses a navigation fallback; navigation requests use `NetworkFirst` with a 3-second timeout. Only static app assets are cached by the configured Workbox patterns.
 - **No third-party runtime scripts on the PWA:** fonts are system fonts (`font: false` on docs, system font stack in the app), and the app loads its own bundled assets. Review any new script or remote asset before adding it.
@@ -74,7 +74,7 @@ flowchart TB
 - JSON exports are written to the temporary directory with the `tally-export-` prefix and removed after sharing or reset; cleanup only deletes files matching that prefix and `.json` extension.
 - Import validation rejects malformed fields, out-of-range values and oversized collections before applying changes.
 - Notifications are local (`UNUserNotificationCenter`), not push notifications; there is no APNs entitlement or server dependency.
-- Notification history is stored locally in `UserDefaults` under `notificationHistory_v1`. Records hold the notification title and body, habit UUID, delivery time and read time for up to 100 recent deliveries; Reset All Data clears them along with delivered notifications.
+- Notification history is stored locally in `UserDefaults` under `notificationHistory_v1`. Records hold the notification title and body, habit UUID, delivery time and read time for up to 100 recent deliveries; Reset All Data clears them along with delivered notifications. JSON exports include preferences and inbox history, so treat export files as private local backups; sync account tokens and device profiles are never exported.
 - The app is unsigned in release artifacts and self-signed by the user through AltStore/SideStore. Apple's seven-day free provisioning expiry applies.
 
 ## Secrets and operational hygiene

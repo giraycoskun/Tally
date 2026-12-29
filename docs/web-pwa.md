@@ -180,7 +180,7 @@ The web app intentionally does not simulate background notifications. Reminder c
 
 `src/web/services/exportService.ts` handles data portability:
 
-- `exportData()` returns `{ exportedAt, appVersion, habits }` where each habit embeds its entries. `appVersion` comes from `__APP_VERSION__`, injected from `package.json` by Vite define.
+- `exportData()` returns `{ exportedAt, appVersion, settings, habits }` where each habit embeds its entries and `settings` contains `selectedTheme`, `daySwitchHour` and `notificationsEnabled`. `appVersion` comes from `__APP_VERSION__`, injected from `package.json` by Vite define.
 - `downloadExport()` creates a downloaded `tally-export-YYYY-MM-DD.json` file.
 - `validateExportData()` strictly validates structure and bounds before any write:
   - root object with valid ISO `exportedAt` and string `appVersion`;
@@ -190,8 +190,9 @@ The web app intentionally does not simulate background notifications. Reminder c
   - `frequency` in `Daily | Weekly`, `reminderType` in `Single | Periodic`;
   - `targetPerWeek` 1 to 7 (defaults to 7 for daily), `dailyTarget` 1 to 24 (default 1);
   - `periodicIntervalHours` 1 to 24 (default 2), at most 64 reminder times;
-  - optional `sortOrder` 0 to 1,000,000.
-- `importData()` validates first, then merges inside one Dexie transaction. Existing habits and entries are matched by lowercased UUID, so uppercase iOS UUIDs update the same records as lowercase web UUIDs. Missing `sortOrder` appends the habit using the current habit count.
+  - optional `sortOrder` 0 to 1,000,000;
+  - optional `settings` object with a known theme, `daySwitchHour` 0 to 6 and boolean `notificationsEnabled`; malformed settings reject the whole file.
+- `importData()` validates first, then merges inside one Dexie transaction. Existing habits and entries are matched by lowercased UUID, so uppercase iOS UUIDs update the same records as lowercase web UUIDs. Missing `sortOrder` appends the habit using the current habit count. Optional `settings` replace stored preferences; legacy exports without settings keep the existing values. iOS-only `notificationHistory` is ignored on web.
 - `recentActivity()` returns the creation event plus up to six positive completions sorted newest first.
 
 Invalid imports throw before touching existing data. See [Data model](data-model.md) for the full JSON shape.

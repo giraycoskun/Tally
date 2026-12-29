@@ -1,17 +1,32 @@
 import { db, getHabitsWithEntries } from "../db/database";
-import type { Habit, HabitEntry, HabitWithEntries } from "../models/habit";
+import type { Habit, HabitEntry, HabitWithEntries, ThemeName } from "../models/habit";
+import { defaultSettings } from "../models/habit";
+import { themeNames } from "../theme/theme";
+
+export interface ExportSettings {
+  selectedTheme: ThemeName;
+  daySwitchHour: number;
+  notificationsEnabled: boolean;
+}
 
 export interface ExportData {
   exportedAt: string;
   appVersion: string;
+  settings?: ExportSettings;
   habits: Array<Habit & { entries: Omit<HabitEntry, "habitId">[] }>;
 }
 
 export async function exportData(): Promise<ExportData> {
-  const habits = await getHabitsWithEntries();
+  const [habits, storedSettings] = await Promise.all([getHabitsWithEntries(), db.settings.get("settings")]);
+  const stored = storedSettings ?? defaultSettings;
   return {
     exportedAt: new Date().toISOString(),
     appVersion: __APP_VERSION__,
+    settings: {
+      selectedTheme: stored.selectedTheme,
+      daySwitchHour: stored.daySwitchHour,
+      notificationsEnabled: stored.notificationsEnabled
+    },
     habits: habits.map(({ entries, ...habit }) => ({
       ...habit,
       entries: entries.map((entry) => ({
@@ -71,9 +86,16 @@ interface ValidatedHabit {
   entries: ValidatedEntry[];
 }
 
+interface ValidatedSettings {
+  selectedTheme: ThemeName;
+  daySwitchHour: number;
+  notificationsEnabled: boolean;
+}
+
 interface ValidatedExportData {
   exportedAt: string;
   appVersion: string;
+  settings?: ValidatedSettings;
   habits: ValidatedHabit[];
 }
 
@@ -201,19 +223,32 @@ function validateHabit(value: unknown, field: string): ValidatedHabit {
   };
 }
 
+function validateSettings(value: unknown): ValidatedSettings {
+  if (!isRecord(value)) invalid("settings", "must be an object");
+  return {
+    selectedTheme: readEnum(value.selectedTheme, "settings.selectedTheme", themeNames),
+    daySwitchHour: readInteger(value.daySwitchHour, "settings.daySwitchHour", 0, 6),
+    notificationsEnabled: readBoolean(value.notificationsEnabled, "settings.notificationsEnabled")
+  };
+}
+
 export function validateExportData(value: unknown): ValidatedExportData {
   if (!isRecord(value)) invalid("root", "must be a JSON object");
   const habits = readArray(value.habits, "habits", MAX_HABITS).map((habit, index) => validateHabit(habit, `habits[${index}]`));
+  const settings = value.settings === undefined || value.settings === null
+    ? undefined
+    : validateSettings(value.settings);
   return {
     exportedAt: readDate(value.exportedAt, "exportedAt"),
     appVersion: readString(value.appVersion, "appVersion", 64, "unknown"),
+    settings,
     habits
   };
 }
 
 export async function importData(data: unknown) {
   const validated = validateExportData(data);
-  await db.transaction("rw", db.habits, db.entries, async () => {
+  await db.transaction("rw", db.habits, db.entries, db.settings, async () => {
     const existingEntries = await db.entries.toArray();
     const entriesById = new Map(existingEntries.map((entry) => [normalizeId(entry.id), entry]));
     const existingHabits = await db.habits.toArray();
@@ -238,6 +273,11 @@ export async function importData(data: unknown) {
         await db.entries.put(storedEntry);
         entriesById.set(normalizeId(storedEntryId), storedEntry);
       }
+    }
+
+    if (validated.settings) {
+      const existingSettings = (await db.settings.get("settings")) ?? defaultSettings;
+      await db.settings.put({ ...existingSettings, ...validated.settings, id: "settings" });
     }
   });
 }
