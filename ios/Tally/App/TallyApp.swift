@@ -34,6 +34,7 @@ struct TallyApp: App {
     }()
 
     init() {
+        NotificationService.shared.configure(modelContext: sharedModelContainer.mainContext)
         UNUserNotificationCenter.current().delegate = NotificationService.shared
     }
 

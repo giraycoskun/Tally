@@ -11,9 +11,32 @@ class NotificationService: NSObject {
     static let shared = NotificationService()
     static let habitIdUserInfoKey = "habitId"
     static let maxScheduledRemindersPerHabit = 64
+    static let reminderCategoryIdentifier = "TALLY_HABIT_REMINDER"
+    static let markDoneActionIdentifier = "TALLY_MARK_DONE"
+
+    private var modelContext: ModelContext?
+
+    static var reminderCategory: UNNotificationCategory {
+        let markDone = UNNotificationAction(
+            identifier: markDoneActionIdentifier,
+            title: "Mark Done",
+            options: []
+        )
+        return UNNotificationCategory(
+            identifier: reminderCategoryIdentifier,
+            actions: [markDone],
+            intentIdentifiers: [],
+            options: []
+        )
+    }
 
     private override init() {
         super.init()
+    }
+
+    func configure(modelContext: ModelContext) {
+        self.modelContext = modelContext
+        UNUserNotificationCenter.current().setNotificationCategories([Self.reminderCategory])
     }
 
     static let notificationsEnabledKey = "notificationsEnabled"
@@ -63,6 +86,7 @@ class NotificationService: NSObject {
         for planned in plannedReminders {
             let content = UNMutableNotificationContent()
             content.userInfo = [Self.habitIdUserInfoKey: habit.id.uuidString]
+            content.categoryIdentifier = Self.reminderCategoryIdentifier
             switch planned.kind {
             case .single:
                 content.title = "Time for \(habit.name)"
@@ -336,6 +360,28 @@ class NotificationService: NSObject {
         guard identifier.count >= 36 else { return nil }
         return UUID(uuidString: String(identifier.prefix(36)))
     }
+
+    @discardableResult
+    static func completeHabit(habitId: UUID, at date: Date, context: ModelContext) -> Habit? {
+        let descriptor = FetchDescriptor<Habit>()
+        guard let habit = try? context.fetch(descriptor).first(where: { $0.id == habitId }),
+              habit.completeOnce(for: date, context: context) else {
+            return nil
+        }
+        try? context.save()
+        return habit
+    }
+
+    @discardableResult
+    func markHabitDone(habitId: UUID, at date: Date = DateService.now()) -> Bool {
+        guard let modelContext,
+              let habit = Self.completeHabit(habitId: habitId, at: date, context: modelContext) else {
+            return false
+        }
+        syncReminderState(for: habit)
+        WidgetSnapshotPublisher.publish(context: modelContext)
+        return true
+    }
 }
 
 extension NotificationService: UNUserNotificationCenterDelegate {
@@ -352,7 +398,16 @@ extension NotificationService: UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse
     ) async {
         let didOpenNotification = response.actionIdentifier == UNNotificationDefaultActionIdentifier
-        recordNotification(response.notification, markRead: didOpenNotification)
+        let didMarkDone = response.actionIdentifier == Self.markDoneActionIdentifier
+        recordNotification(response.notification, markRead: didOpenNotification || didMarkDone)
+
+        if didMarkDone {
+            if let habitId = Self.habitId(from: response.notification) {
+                markHabitDone(habitId: habitId, at: DateService.now())
+            }
+            return
+        }
+
         guard didOpenNotification else { return }
 
         if let habitId = Self.habitId(from: response.notification) {

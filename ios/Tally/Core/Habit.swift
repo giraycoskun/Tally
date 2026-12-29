@@ -377,17 +377,9 @@ final class Habit {
     }
     
     func toggleCompletion(for date: Date, context: ModelContext) {
-        let dateService = DateService.shared
-        let effectiveDay = dateService.startOfEffectiveDay(for: date)
-        let calendar = Calendar.current
-        let targetComponents = calendar.dateComponents([.year, .month, .day], from: effectiveDay)
-        
-        if let existingEntry = entries.first(where: { 
-            let entryComponents = calendar.dateComponents([.year, .month, .day], from: $0.date)
-            return targetComponents.year == entryComponents.year &&
-                   targetComponents.month == entryComponents.month &&
-                   targetComponents.day == entryComponents.day
-        }) {
+        let effectiveDay = DateService.shared.startOfEffectiveDay(for: date)
+
+        if let existingEntry = entry(onEffectiveDay: effectiveDay) {
             if frequency == .daily {
                 let currentCount = normalizedCount(for: existingEntry)
                 if currentCount >= dailyTarget {
@@ -404,13 +396,60 @@ final class Habit {
                 existingEntry.count = existingEntry.completed ? 1 : 0
             }
         } else {
-            let initialCount = frequency == .daily ? 1 : 1
+            let initialCount = 1
             let isComplete = frequency == .daily ? initialCount >= dailyTarget : true
-            let newEntry = HabitEntry(date: effectiveDay, completed: isComplete, count: initialCount)
-            newEntry.habit = self
-            entries.append(newEntry)
-            context.insert(newEntry)
+            insertEntry(onEffectiveDay: effectiveDay, completed: isComplete, count: initialCount, context: context)
         }
+    }
+
+    /// Applies one completion step for the day without undoing an already-completed habit.
+    /// Returns false when the habit is already complete for that day.
+    @discardableResult
+    func completeOnce(for date: Date, context: ModelContext) -> Bool {
+        let effectiveDay = DateService.shared.startOfEffectiveDay(for: date)
+
+        if let existingEntry = entry(onEffectiveDay: effectiveDay) {
+            if frequency == .daily {
+                let target = max(dailyTarget, 1)
+                let currentCount = normalizedCount(for: existingEntry)
+                guard currentCount < target else { return false }
+                let nextCount = min(currentCount + 1, target)
+                existingEntry.count = nextCount
+                existingEntry.completed = nextCount >= target
+            } else {
+                guard normalizedCount(for: existingEntry) == 0 else { return false }
+                existingEntry.completed = true
+                existingEntry.count = 1
+            }
+        } else {
+            let isComplete = frequency == .daily ? 1 >= max(dailyTarget, 1) : true
+            insertEntry(onEffectiveDay: effectiveDay, completed: isComplete, count: 1, context: context)
+        }
+
+        return true
+    }
+
+    private func entry(onEffectiveDay effectiveDay: Date) -> HabitEntry? {
+        let calendar = Calendar.current
+        let targetComponents = calendar.dateComponents([.year, .month, .day], from: effectiveDay)
+        return entries.first { entry in
+            let entryComponents = calendar.dateComponents([.year, .month, .day], from: entry.date)
+            return targetComponents.year == entryComponents.year &&
+                targetComponents.month == entryComponents.month &&
+                targetComponents.day == entryComponents.day
+        }
+    }
+
+    private func insertEntry(
+        onEffectiveDay effectiveDay: Date,
+        completed: Bool,
+        count: Int,
+        context: ModelContext
+    ) {
+        let newEntry = HabitEntry(date: effectiveDay, completed: completed, count: count)
+        newEntry.habit = self
+        entries.append(newEntry)
+        context.insert(newEntry)
     }
     
     private func normalizedCount(for entry: HabitEntry) -> Int {

@@ -116,6 +116,129 @@ struct NotificationServiceTests {
         #expect(NotificationService.habitId(fromNotificationIdentifier: "not-a-uuid-but-long-enough-identifier") == nil)
     }
 
+    @Test func reminderCategoryOffersMarkDoneAction() throws {
+        let category = NotificationService.reminderCategory
+        #expect(category.identifier == NotificationService.reminderCategoryIdentifier)
+        #expect(category.actions.count == 1)
+
+        let action = try #require(category.actions.first)
+        #expect(action.identifier == NotificationService.markDoneActionIdentifier)
+        #expect(action.title == "Mark Done")
+        #expect(!action.options.contains(.foreground))
+    }
+
+    @Test @MainActor func markDoneIncrementsMultiCountHabitOnceAndNeverUndoesCompletion() throws {
+        let defaults = UserDefaults.standard
+        let previousSwitchHour = defaults.object(forKey: "daySwitchHour")
+        defer {
+            if let previousSwitchHour {
+                defaults.set(previousSwitchHour, forKey: "daySwitchHour")
+            } else {
+                defaults.removeObject(forKey: "daySwitchHour")
+            }
+        }
+        defaults.set(0, forKey: "daySwitchHour")
+
+        let container = try ModelContainer(
+            for: Habit.self,
+            HabitEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        let day = localDate(year: 2026, month: 12, day: 29)
+        let habit = Habit(name: "Water", frequency: .daily, dailyTarget: 2)
+        context.insert(habit)
+
+        #expect(NotificationService.completeHabit(habitId: UUID(), at: day, context: context) == nil)
+        #expect(NotificationService.completeHabit(habitId: habit.id, at: day, context: context) != nil)
+        #expect(habit.completionCount(on: day) == 1)
+        #expect(!habit.isCompletedOn(date: day))
+
+        #expect(NotificationService.completeHabit(habitId: habit.id, at: day, context: context) != nil)
+        #expect(habit.completionCount(on: day) == 2)
+        #expect(habit.isCompletedOn(date: day))
+
+        #expect(NotificationService.completeHabit(habitId: habit.id, at: day, context: context) == nil)
+        #expect(habit.completionCount(on: day) == 2)
+        #expect(habit.isCompletedOn(date: day))
+
+        let reloadedContext = ModelContext(container)
+        let reloaded = try #require(try reloadedContext.fetch(FetchDescriptor<Habit>()).first)
+        #expect(reloaded.completionCount(on: day) == 2)
+        #expect(reloaded.isCompletedOn(date: day))
+    }
+
+    @Test @MainActor func markDoneCompletesWeeklyHabitOnceAndNeverUndoesCompletion() throws {
+        let defaults = UserDefaults.standard
+        let previousSwitchHour = defaults.object(forKey: "daySwitchHour")
+        defer {
+            if let previousSwitchHour {
+                defaults.set(previousSwitchHour, forKey: "daySwitchHour")
+            } else {
+                defaults.removeObject(forKey: "daySwitchHour")
+            }
+        }
+        defaults.set(0, forKey: "daySwitchHour")
+
+        let container = try ModelContainer(
+            for: Habit.self,
+            HabitEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        let day = localDate(year: 2026, month: 12, day: 29)
+        let habit = Habit(name: "Workout", frequency: .weekly, targetPerWeek: 4)
+        context.insert(habit)
+
+        #expect(NotificationService.completeHabit(habitId: habit.id, at: day, context: context) != nil)
+        #expect(habit.completionCount(on: day) == 1)
+        #expect(habit.isCompletedOn(date: day))
+
+        #expect(NotificationService.completeHabit(habitId: habit.id, at: day, context: context) == nil)
+        #expect(habit.completionCount(on: day) == 1)
+        #expect(habit.isCompletedOn(date: day))
+    }
+
+    @Test @MainActor func markDoneUsesEffectiveDayBoundary() throws {
+        let defaults = UserDefaults.standard
+        let previousSwitchHour = defaults.object(forKey: "daySwitchHour")
+        defer {
+            if let previousSwitchHour {
+                defaults.set(previousSwitchHour, forKey: "daySwitchHour")
+            } else {
+                defaults.removeObject(forKey: "daySwitchHour")
+            }
+        }
+        defaults.set(3, forKey: "daySwitchHour")
+
+        let container = try ModelContainer(
+            for: Habit.self,
+            HabitEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        let habit = Habit(name: "Read", frequency: .daily, dailyTarget: 2)
+        context.insert(habit)
+
+        let beforeBoundary = localDate(year: 2026, month: 12, day: 30, hour: 2)
+        let afterBoundary = localDate(year: 2026, month: 12, day: 30, hour: 4)
+
+        #expect(NotificationService.completeHabit(habitId: habit.id, at: beforeBoundary, context: context) != nil)
+        #expect(habit.completionCount(on: localDate(year: 2026, month: 12, day: 29)) == 1)
+        #expect(habit.completionCount(on: localDate(year: 2026, month: 12, day: 30)) == 0)
+
+        #expect(NotificationService.completeHabit(habitId: habit.id, at: afterBoundary, context: context) != nil)
+        #expect(habit.completionCount(on: localDate(year: 2026, month: 12, day: 29)) == 1)
+        #expect(habit.completionCount(on: localDate(year: 2026, month: 12, day: 30)) == 1)
+        #expect(!habit.isCompletedOn(date: localDate(year: 2026, month: 12, day: 30)))
+    }
+
+    @MainActor
+    private func localDate(year: Int, month: Int, day: Int, hour: Int = 12) -> Date {
+        let calendar = Calendar.current
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+    }
+
     @Test @MainActor func importPromptsForNotificationPermissionOnlyWhenRemindersNeedIt() {
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: NotificationService.notificationsEnabledKey)

@@ -44,7 +44,7 @@ xcodebuild test \
   -only-testing:TallyTests
 ```
 
-Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **123 test cases** across unit and UI targets (93 unit tests and 30 UI tests, 33 UI test executions including launch variants).
+Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **127 test cases** across unit and UI targets (97 unit tests and 30 UI tests, 33 UI test executions including launch variants).
 
 ### Unit tests (`ios/TallyTests`)
 
@@ -57,7 +57,7 @@ Uses Swift Testing (`@Suite`, `@Test`, `#expect`) with in-memory SwiftData conta
 | `DateServiceTests.swift` | Midnight day-marker guard, pre/post-boundary effective dates, week/day starts, boundary setting changes |
 | `HabitEnumsTests.swift` | `HabitFrequency`, `ReminderType` and frequency raw values, descriptions, Codable round trips |
 | `HabitDateBoundaryTests.swift` | Entry creation and toggling across boundaries, duplicate-entry prevention, streaks, weekly progress, completion rates, per-habit isolation, day index duplicate semantics, history preservation after boundary changes |
-| `NotificationServiceTests.swift` | Periodic hour range/interval termination, reminders enabled default, disabled setting, completed habit scheduling tomorrow's reminder, import notification-permission prompt conditions, habit-id parsing from current and legacy identifiers, notification inbox deduplication, unread/read state, persistence and 100-record cap, restored-history merge preserving existing read state and deduplicating |
+| `NotificationServiceTests.swift` | Periodic hour range/interval termination, reminders enabled default, disabled setting, completed habit scheduling tomorrow's reminder, import notification-permission prompt conditions, habit-id parsing from current and legacy identifiers, Mark Done category/action registration, multi-count increments, weekly completion, effective-day boundary handling, persistence and no-undo behavior, notification inbox deduplication, unread/read state, persistence and 100-record cap, restored-history merge preserving existing read state and deduplicating |
 | `ExportServiceTests.swift` | JSON encoding/decoding, app version stamping, ISO date format, fractional-second web exports, clean-install round trip of habits, ordering, completion history, reminders, settings and notification history, legacy exports preserving preferences/history, pending widget toggle reconciliation before export, validation rejects for non-positive targets/intervals and invalid ids/counts/enums/settings/history, explicit vs missing sort order, export file cleanup, import merge and returned habit list, Equatable behavior |
 | `WidgetTests.swift` | Daily/weekly widget progress, configured day-switch rollover without app launch, weekly reset, interactive toggle rules, stale-window shifts, legacy snapshot decoding, pending-toggle reconciliation into SwiftData, renamed App Group resolution for AltStore/SideStore, provisioning-profile parsing, SwiftData-to-snapshot projection and snapshot store round trips/version rejection |
 

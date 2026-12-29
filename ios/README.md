@@ -88,10 +88,14 @@ open Tally.xcodeproj
 - **Reminders and inbox.** `NotificationService.shared` schedules daily single
   notifications or periodic notifications across a time range with
   `UserNotifications`, presents banners while Tally is open, and records real
-  deliveries in `NotificationInbox`. The Notifications tab shows that history
-  with unread state and opens the matching habit when a reminder is tapped.
-  Delivered notifications stay in iOS Notification Center; only the app icon
-  badge resets when Tally becomes active.
+  deliveries in `NotificationInbox`. Habit reminders carry a **Mark Done**
+  action: from a notification's long-press menu it advances that habit once
+  using the app's completion rules, runs in the background, saves to SwiftData,
+  reschedules reminders and updates the widget snapshot. A multi-count habit
+  increments by one, and an already-completed habit is left unchanged. The
+  Notifications tab shows history with unread state and opens the matching habit
+  when a reminder is tapped. Delivered notifications stay in iOS Notification
+  Center; only the app icon badge resets when Tally becomes active.
 - **Export/import.** `ExportService.shared` encodes and decodes JSON compatible
   with the web app's export structure, including preferences and the
   notification inbox history, and reconciles pending widget toggles before
@@ -159,8 +163,9 @@ xcodebuild test \
 ```
 
 Drop `-only-testing:TallyTests` to also run `TallyUITests`. The unit tests cover
-color/theme helpers, the day boundary and habit date calculations, habit enums
-and export/import encoding, plus widget snapshot evaluation, day-boundary
+color/theme helpers, the day boundary and habit date calculations, habit enums,
+export/import encoding, reminder planning and the **Mark Done** notification
+category and completion rules, plus widget snapshot evaluation, day-boundary
 rollover, weekly reset, interactive toggle rules, stale-window shifts, legacy
 snapshot decoding, pending-toggle reconciliation into SwiftData, App Group
 resolution, provisioning-profile parsing, publisher projection and snapshot
@@ -284,10 +289,11 @@ tag.
   stays in SwiftData on the device. Use JSON export/import to move data.
 - **Reminders need permission.** Notifications require user authorization, and
   scheduling is managed by iOS (Focus modes and notification settings can affect
-  delivery). Local notifications do not wake the app in the background, so
-  history is synced from iOS delivered notifications when Tally opens; reminders
-  cleared from Notification Center before then cannot be recovered. The inbox
-  is stored locally on the device.
+  delivery). Local notifications do not wake the app when delivered, so history
+  is synced from iOS delivered notifications when Tally opens; reminders cleared
+  from Notification Center before then cannot be recovered. Choosing **Mark
+  Done** can launch Tally in the background to save the completion. The inbox is
+  stored locally on the device.
 - **Widget is Home Screen only.** `Tally Today` supports small and medium Home
   Screen widgets with tap-to-complete controls. It has no Lock Screen
   accessories, configuration options, Siri-discoverable App Intents or APNs. The
