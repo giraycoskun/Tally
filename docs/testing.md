@@ -85,7 +85,7 @@ python3 -m venv .venv
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | Push to `main`, PRs to `main`/`dev`, manual dispatch, `workflow_call` | **verify**: `npm ci`, typecheck, lint, tests, build, `npm audit --omit=dev`; **docs**: Python 3.12, install `requirements-docs.txt`, `mkdocs build --strict` |
 | `.github/workflows/pages.yml` | Push to `main`, manual dispatch | Build Material docs with Python 3.12 and deploy the `site` artifact to GitHub Pages |
-| `.github/workflows/ios-release.yml` | `ios-v*.*.*` tags, manual dispatch with an existing tag | Validate tag/version/changelog, regenerate project, run `TallyTests`, archive unsigned app, ad-hoc sign app and widget with the App Group, package/verify IPA, update AltStore source, stage and publish GitHub release |
+| `.github/workflows/ios-release.yml` | `ios-v*.*.*` tags, manual dispatch with an existing tag | Validate tag/version/changelog, regenerate project, run `TallyTests`, archive unsigned app, ad-hoc sign app and widget with the App Group, package/verify IPA, update AltSource-compatible source, stage and publish GitHub release |
 
 There is no macOS CI job on pull requests, so run the iOS test suite locally before changing Swift code or models. Local verification before releasing should cover web typecheck/lint/tests/build/audit, the full iOS test suite, and `mkdocs build --strict` when docs change.
 

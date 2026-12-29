@@ -334,6 +334,10 @@ legend { color: var(--light); margin-bottom: 9px; font-size: .88rem; }
 .get-option-icon-ios { color: var(--mint); background: rgba(124,231,178,.1); border-color: rgba(124,231,178,.24); }
 .get-option-head h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
 .get-option-head p { margin: 2px 0 0; color: var(--muted-2); font-size: 12px; line-height: 1.4; }
+.get-option-note { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+.get-option-note strong { color: var(--ink); font-weight: 600; }
+.get-option-optional { border-style: dashed; background: rgba(10,7,18,.18); }
+.get-option-optional .get-option-icon { color: var(--muted); background: rgba(255,255,255,.05); border-color: var(--line); }
 .get-option-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .text-link { display: inline-flex; align-items: center; gap: 4px; color: var(--lilac-soft); font-size: 13px; font-weight: 600; }
 .text-link:hover { text-decoration: underline; }

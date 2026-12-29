@@ -10,6 +10,7 @@ import {
   Copy,
   Download,
   Github,
+  Layers,
   LayoutGrid,
   Palette,
   Plus,
@@ -28,7 +29,11 @@ const GITHUB_URL = "https://github.com/giraycoskun/Tally";
 const DOCS_URL = "https://giraycoskun.github.io/Tally/";
 const PWA_DOCS_URL = "https://giraycoskun.github.io/Tally/web-pwa/";
 const IOS_DOCS_URL = "https://giraycoskun.github.io/Tally/native-ios/";
-const ALTSTORE_SOURCE_URL = "https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json";
+const SIDESTORE_SETUP_URL = "https://docs.sidestore.io/docs/installation/install";
+const ALTSTORE_URL = "https://altstore.io/";
+const ILOADER_URL = "https://iloader.app/";
+const LIVECONTAINER_SETUP_URL = "https://livecontainer.github.io/docs/installation";
+const SOURCE_URL = "https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json";
 const RELEASES_URL = "https://github.com/giraycoskun/Tally/releases";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -246,7 +251,7 @@ export function LandingPage() {
     let copied = false;
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(ALTSTORE_SOURCE_URL);
+        await navigator.clipboard.writeText(SOURCE_URL);
         copied = true;
       }
     } catch {
@@ -254,7 +259,7 @@ export function LandingPage() {
     }
     if (!copied) {
       const textarea = document.createElement("textarea");
-      textarea.value = ALTSTORE_SOURCE_URL;
+      textarea.value = SOURCE_URL;
       textarea.setAttribute("readonly", "");
       textarea.style.position = "fixed";
       textarea.style.opacity = "0";
@@ -582,7 +587,8 @@ export function LandingPage() {
                 </h2>
                 <p className="section-lede">
                   Use Tally in the browser, install it as an app for offline access, or sideload the native
-                  SwiftUI client through AltStore. Both share the same habits, day boundary and JSON format.
+                  SwiftUI client with SideStore, AltStore or iloader. Both share the same habits, day boundary
+                  and JSON format.
                 </p>
 
                 <div className="get-options">
@@ -623,7 +629,7 @@ export function LandingPage() {
                         <Download size={19} aria-hidden="true" />
                       </span>
                       <div>
-                        <h3>Native iOS via AltStore</h3>
+                        <h3>Native iOS via SideStore</h3>
                         <p>SwiftUI · SwiftData · local reminders · iOS 17+</p>
                       </div>
                     </div>
@@ -635,18 +641,56 @@ export function LandingPage() {
                         type="button"
                         className="copy-button"
                         onClick={() => void copySource()}
-                        aria-label="Copy AltStore source URL"
+                        aria-label="Copy source URL"
                       >
                         {copiedSource ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
                         <span>{copiedSource ? "Copied" : "Copy"}</span>
                       </button>
                     </div>
+                    <p className="get-option-note">
+                      Install with SideStore, AltStore or iloader using this source or the downloaded IPA. Keep{" "}
+                      <strong>Tally Widgets</strong> enabled so the Tally Today widget can share its App Group.
+                    </p>
                     <div className="get-option-actions">
-                      <a className="text-link" href={ALTSTORE_SOURCE_URL} target="_blank" rel="noreferrer">
+                      <a className="text-link" href={SIDESTORE_SETUP_URL} target="_blank" rel="noreferrer">
+                        SideStore setup <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                      <a className="text-link" href={ALTSTORE_URL} target="_blank" rel="noreferrer">
+                        AltStore <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                      <a className="text-link" href={ILOADER_URL} target="_blank" rel="noreferrer">
+                        iloader <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                      <a className="text-link" href={SOURCE_URL} target="_blank" rel="noreferrer">
                         Source JSON <ArrowUpRight size={14} aria-hidden="true" />
                       </a>
                       <a className="text-link" href={RELEASES_URL} target="_blank" rel="noreferrer">
                         Download IPA <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                      <a className="text-link" href={IOS_DOCS_URL} target="_blank" rel="noreferrer">
+                        iOS guide <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                    </div>
+                  </article>
+
+                  <article className="get-option get-option-optional">
+                    <div className="get-option-head">
+                      <span className="get-option-icon">
+                        <Layers size={19} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h3>Optional: LiveContainer</h3>
+                        <p>App-only guest app · no Home Screen widget</p>
+                      </div>
+                    </div>
+                    <p className="get-option-note">
+                      Runs Tally inside a signed LiveContainer host instead of signing Tally separately.
+                      LiveContainer does not support guest app extensions or apply guest App Group entitlements,
+                      so <strong>Tally Today</strong> is unavailable in this path.
+                    </p>
+                    <div className="get-option-actions">
+                      <a className="text-link" href={LIVECONTAINER_SETUP_URL} target="_blank" rel="noreferrer">
+                        LiveContainer setup <ArrowUpRight size={14} aria-hidden="true" />
                       </a>
                       <a className="text-link" href={IOS_DOCS_URL} target="_blank" rel="noreferrer">
                         iOS guide <ArrowUpRight size={14} aria-hidden="true" />

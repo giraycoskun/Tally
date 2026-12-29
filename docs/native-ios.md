@@ -33,8 +33,8 @@ The native client lives in `ios/` and is a SwiftUI app for iOS 17+ backed by Swi
 | `ios/Tally/Resources/` | Asset catalog and Info.plist |
 | `ios/TallyWidgets/` | WidgetKit extension target: bundle, timeline provider, toggle AppIntent, snapshot preview and Today widget views |
 | `ios/TallyTests/`, `ios/TallyUITests/` | Swift Testing unit tests and XCUITest UI tests |
-| `ios/altstore.json`, `ios/altstore/` | AltStore/SideStore source JSON, icon and screenshots |
-| `ios/scripts/` | Changelog extractor, AltStore source updater and sideload ad-hoc signing helper |
+| `ios/altstore.json`, `ios/altstore/` | AltSource-compatible source JSON consumed by SideStore, icon and screenshots |
+| `ios/scripts/` | Changelog extractor, AltSource updater and sideload ad-hoc signing helper |
 
 There are no third-party Swift packages. The app target uses bundle id `giraycoskun.dev.Tally`; the widget extension uses `giraycoskun.dev.Tally.Widgets` and embeds in `Tally.app/PlugIns/TallyWidgets.appex`. Both target iOS 17.0 and Swift 5 language mode. The generated Xcode project is committed so the app opens without XcodeGen; run `xcodegen generate` inside `ios/` after changing `project.yml` or adding files.
 
@@ -88,7 +88,7 @@ Reminders on the web cannot match durable background scheduling. The shared habi
 - The timeline provider emits entries for now and the next day boundary with `.atEnd`, so the widget rolls over at the configured switch hour even if the app has not been opened. The app calls `WidgetCenter.shared.reloadTimelines(ofKind:)` after every publish: habit toggle/add/edit/delete, reorder, import, reset, theme change, day-boundary change, foreground activation and the in-app day timer.
 - **Widget taps:** `TallyWidgetToggleIntent` calls `TallyWidgetToggleService.toggle(habitID:)`, which loads the shared snapshot, applies `TallyWidgetSnapshot.toggling(habitID:at:)` with the same completion rules as `Habit.toggleCompletion` (shifting a stale 7-day window to the current display day when needed), saves the snapshot and appends a `TallyWidgetPendingToggle`. WidgetKit reloads the timeline after the intent completes, so the widget shows the new state immediately without opening the app.
 - **Reconciliation:** on launch and whenever the scene becomes active, `WidgetSnapshotPublisher.reconcilePendingToggles(context:)` replays queued toggles in tap order through `Habit.toggleCompletion(for:context:)` on their recorded day keys, then publishes a fresh snapshot without pending operations. Both `TallyApp.refreshScheduledReminders()` and `MainTabView.task` reconcile before publishing; `--uitesting` runs skip widget snapshot reads and writes.
-- **App Group resolution:** both targets declare `group.giraycoskun.dev.Tally` in entitlements and `TallyAppGroupIdentifier`/`ALTAppGroups` in Info.plist. `TallyAppGroup` checks candidates in deterministic order: canonical group, derived groups from `ALTAppGroups` and provisioning-profile App Groups (shortest then lexicographic), then unrelated groups, accepting the first with a non-nil `containerURL(forSecurityApplicationGroupIdentifier:)`. The widget also reads the containing app's Info.plist and `embedded.mobileprovision`, covering AltStore's `ALTAppGroups` rewrite and SideStore's team-suffixed group recorded in the profile. If no group is granted, snapshot writes are skipped and the widget shows its empty state.
+- **App Group resolution:** both targets declare `group.giraycoskun.dev.Tally` in entitlements and `TallyAppGroupIdentifier`/`ALTAppGroups` in Info.plist. `TallyAppGroup` checks candidates in deterministic order: canonical group, derived groups from `ALTAppGroups` and provisioning-profile App Groups (shortest then lexicographic), then unrelated groups, accepting the first with a non-nil `containerURL(forSecurityApplicationGroupIdentifier:)`. The widget also reads the containing app's Info.plist and `embedded.mobileprovision`, covering SideStore's team-suffixed group recorded in the profile and `ALTAppGroups` written by AltStore-compatible signing. If no group is granted, snapshot writes are skipped and the widget shows its empty state. LiveContainer guest apps do not apply guest entitlements and cannot register app extensions, so the widget requires a direct SideStore, AltStore or iloader install.
 
 ## Export and import
 
@@ -174,16 +174,24 @@ xcodebuild test \
 
 Remove `-only-testing:TallyTests` to run the XCUITest UI suite too. `WidgetTests.swift` covers snapshot evaluation, day-boundary rollover, weekly reset, interactive toggle rules and stale-window shifts, legacy snapshot decoding, pending-toggle reconciliation into SwiftData, App Group candidate resolution, provisioning-profile parsing, SwiftData projection and snapshot store round trips. See [Testing](testing.md) for what each suite covers and for CI behavior.
 
-## AltStore and SideStore distribution
+## Sideload distribution and LiveContainer
 
-Tally is not in the App Store. It ships a sideload IPA with an AltStore source:
+Tally is not in the App Store. It ships a sideload IPA with an AltSource-compatible source JSON; SideStore is recommended, with AltStore and iloader as alternative installers:
 
-- Source URL: `https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json`
+- [SideStore installation guide](https://docs.sidestore.io/docs/installation/prerequisites): iloader on a computer once, LocalDevVPN, Developer Mode and trusting the developer app; AltStore and AltServer are not required.
+- [AltStore](https://altstore.io/) installs Tally through AltServer and needs AltServer for refreshes. [iloader](https://iloader.app/) is a desktop companion that can load `Tally.ipa` directly and applies AltStore-style App Groups to extensions.
+- Source URL: `https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json` (the filename is kept for AltSource compatibility).
 - Release workflow: `.github/workflows/ios-release.yml`, triggered by `ios-vX.Y.Z` tags or manual dispatch with an existing tag.
-- Free Apple IDs can sign up to three sideloaded apps and provisioning profiles expire after seven days; AltStore/SideStore must refresh the app. Background App Refresh should stay enabled.
-- The app and widget extension use separate App IDs and share one App Group. Keep the **Tally Widgets** extension enabled when signing; removing it or the App Group disables the widget while leaving the app usable.
+- Free Apple IDs are limited to three active apps and app extensions combined (including the sideloader) and 10 App IDs per week. Provisioning profiles expire after seven days; the sideloader must refresh the app. For SideStore, keep Wi-Fi and LocalDevVPN available for installs and refreshes and leave Background App Refresh enabled.
+- Direct SideStore, AltStore or iloader installation is required for the **Tally Today** widget. Keep **Tally Widgets** enabled when signing. With SideStore, **Use Main Profile** avoids an extra App ID on a free account, while **Register App ID for Each Extension** gives the widget its own App ID. Removing the extension or denying the App Group leaves the app usable without the widget.
 
-The release workflow validates that the tag matches `ios-v<major>.<minor>.<patch>`, points to a commit on `main`, matches `MARKETING_VERSION` in `ios/Version.xcconfig` and has a non-empty `## [X.Y.Z]` section in `ios/CHANGELOG.md`. It then regenerates the Xcode project, runs `TallyTests` on an available iPhone simulator, archives an unsigned Release build, and runs `ios/scripts/prepare-sideload-app.sh` to ad-hoc sign `TallyWidgets.appex` then `Tally.app` with only the App Group entitlement. It packages `Payload/Tally.app` into `Tally.ipa`, verifies bundle IDs/version, the widget executable, absence of `embedded.mobileprovision`, ad-hoc signatures and the App Group entitlement on both bundles, records size and SHA-256, and uploads the IPA. It stages a draft GitHub release with notes and build details, uploads `Tally.ipa`, updates `ios/altstore.json` on `main` with a `[skip ci]` bot commit, uploads the updated source JSON to the release and publishes the release last. Published releases are immutable; if a release is incomplete, bump the version and publish a new tag. AltStore/SideStore re-sign both bundles under the user's team and rename the App Group; `TallyAppGroup` resolves the renamed group at runtime. See [Deployment and releases](deployment.md) for the full release checklist.
+### Optional LiveContainer path
+
+[LiveContainer](https://livecontainer.github.io/docs/installation) runs Tally as a guest app inside one signed app. Standalone LiveContainer requires SideStore 0.6.2+; LiveContainer + SideStore bundles both in one free slot. Import `Tally.ipa` and enable LiveContainer's **Fix Local Notification** app setting if local reminders fail. LiveContainer's docs state that guest apps cannot use app extensions or widgets and that guest app entitlements are not applied to the host app, so the **Tally Today** widget and its App Group snapshot are unavailable. This path is app-only and has not been verified on a physical device with Tally.
+
+### Release workflow
+
+The release workflow validates that the tag matches `ios-v<major>.<minor>.<patch>`, points to a commit on `main`, matches `MARKETING_VERSION` in `ios/Version.xcconfig` and has a non-empty `## [X.Y.Z]` section in `ios/CHANGELOG.md`. It then regenerates the Xcode project, runs `TallyTests` on an available iPhone simulator, archives an unsigned Release build, and runs `ios/scripts/prepare-sideload-app.sh` to ad-hoc sign `TallyWidgets.appex` then `Tally.app` with only the App Group entitlement. It packages `Payload/Tally.app` into `Tally.ipa`, verifies bundle IDs/version, the widget executable, absence of `embedded.mobileprovision`, ad-hoc signatures and the App Group entitlement on both bundles, records size and SHA-256, and uploads the IPA. It stages a draft GitHub release with notes and build details, uploads `Tally.ipa`, updates `ios/altstore.json` on `main` with a `[skip ci]` bot commit, uploads the updated source JSON to the release and publishes the release last. Published releases are immutable; if a release is incomplete, bump the version and publish a new tag. SideStore, AltStore and iloader re-sign both bundles under the user's team and record the team-scoped group in the provisioning profile or `ALTAppGroups`; `TallyAppGroup` resolves the renamed group at runtime. See [Deployment and releases](deployment.md) for the full release checklist.
 
 ## Parity and limitations
 
@@ -199,7 +207,7 @@ The release workflow validates that the tag matches `ios-v<major>.<minor>.<patch
 | Reminder delivery | Permission and stored settings; no durable scheduling | Local notifications with single or periodic schedules, foreground banners, tap-to-open routing and in-app history |
 | Sync account UI | Yes (auth only) | No; local-only app |
 | Offline behavior | Service worker app shell and IndexedDB | Fully offline SwiftData app |
-| Landing page | `/` with interactive demo, manifesto, bento features and PWA/iOS install options | Not applicable |
+| Landing page | `/` with interactive demo, manifesto, bento features, PWA/SideStore/AltStore/iloader install options and an optional LiveContainer card | Not applicable |
 | Home Screen widget | Not applicable | `Tally Today` small/medium with tap-to-complete buttons, shared App Group snapshot and queued toggle replay |
 | Siri/App Intents discovery, Lock Screen widgets, APNs | Not applicable | Not included (the widget toggle intent is private to the widget) |
-| Distribution | HTTPS-hosted PWA | Ad-hoc signed sideload IPA via AltStore/SideStore, re-signed by the user, seven-day refresh |
+| Distribution | HTTPS-hosted PWA | Ad-hoc signed sideload IPA via SideStore, AltStore or iloader, re-signed by the user, seven-day refresh; optional app-only LiveContainer guest path without the widget |

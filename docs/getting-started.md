@@ -98,11 +98,13 @@ The landing page's hero **Install app** button calls the browser `beforeinstallp
 
 ## Native iOS installation
 
-Tally is distributed as a sideload IPA for AltStore and SideStore. Add the source
+Tally is distributed as a sideload IPA for [SideStore](https://docs.sidestore.io/docs/installation/prerequisites), [AltStore](https://altstore.io/) or [iloader](https://iloader.app/). SideStore is recommended: install it with its official guide (iloader on a computer once, LocalDevVPN, Developer Mode and trusting the developer app; AltStore and AltServer are not required), then add the source
 
 `https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json`
 
-or download `Tally.ipa` from the latest `ios-v*` GitHub release and sign it with your own Apple ID. The IPA carries an ad-hoc signature with the App Group so your sideloader can provision the **Tally Widgets** extension; keep that extension enabled when signing. Free accounts can sign three apps and must refresh every seven days. After installing, add the **Tally Today** widget from the Home Screen widget gallery. See [Native iOS](native-ios.md) and `ios/README.md` for details.
+or download `Tally.ipa` from the latest `ios-v*` GitHub release and sign it with your own Apple Account in SideStore. AltStore uses AltServer, while iloader can load `Tally.ipa` directly. SideStore is compatible with this AltSource JSON; the `altstore.json` filename is kept for compatibility. The IPA carries an ad-hoc signature with the App Group so the sideloader can provision the **Tally Widgets** extension; keep **Tally Widgets** enabled when signing. Removing the extension or denying its App Group leaves the app usable but disables the **Tally Today** widget. Free accounts are limited to three active apps and app extensions combined (including the sideloader), have a 10 App ID weekly limit, and must refresh every seven days. After installing, add **Tally Today** from the Home Screen widget gallery. See [Native iOS](native-ios.md) and `ios/README.md` for details.
+
+The optional [LiveContainer](https://livecontainer.github.io/docs/installation) path runs Tally as a guest app inside one signed app. LiveContainer does not support guest app extensions or apply guest App Group entitlements, so **Tally Today is unavailable** and a direct SideStore, AltStore or iloader installation is required for the widget. That path is app-only and has not been verified on a physical device with Tally.
 
 ## Documentation locally
 

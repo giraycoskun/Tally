@@ -12,7 +12,7 @@ Everyone has their own idea of a habit tracker, and most apps limit the number o
 
 **Documentation:** [Technical docs](https://giraycoskun.github.io/Tally/) — architecture, API, data model, PWA, iOS and release guides built with MkDocs Material from [`docs/`](docs/).
 
-**Native iOS source:** [`ios/`](ios/README.md) — SwiftUI, SwiftData, iOS 17+, distributed as a sideload IPA through AltStore and SideStore, with a Home Screen widget.
+**Native iOS source:** [`ios/`](ios/README.md) — SwiftUI, SwiftData, iOS 17+, distributed as a sideload IPA through SideStore, AltStore or iloader, with an optional app-only LiveContainer path and a Home Screen widget.
 
 **Release notes:** [web and server](CHANGELOG.md) · [native iOS](ios/CHANGELOG.md).
 
@@ -93,7 +93,7 @@ xcodebuild test -project Tally.xcodeproj -scheme Tally \
   -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:TallyTests
 ```
 
-See [`ios/README.md`](ios/README.md) for the iOS architecture, AltStore install and release process.
+See [`ios/README.md`](ios/README.md) for the iOS architecture, SideStore/LiveContainer install and release process.
 
 For the documentation site:
 
@@ -119,11 +119,13 @@ The raw sync code is shown once at registration; the server stores only an Argon
 
 ### Native iOS app
 
-The native SwiftUI app is distributed as a sideload IPA for AltStore and SideStore. Add
+The native SwiftUI app is distributed as a sideload IPA for [SideStore](https://docs.sidestore.io/docs/installation/prerequisites), [AltStore](https://altstore.io/) or [iloader](https://iloader.app/). SideStore is recommended: install it with its official guide (iloader on a computer once, LocalDevVPN, Developer Mode and trusting the developer app; no AltStore or AltServer is required), then add the AltSource-compatible source
 
 `https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json`
 
-as a source, or download `Tally.ipa` from the latest `ios-v*` GitHub release, then sign it with your own Apple ID. Keep the **Tally Widgets** extension enabled when signing so the App Group is provisioned for the Home Screen widget. Free accounts can sign three apps and must refresh every seven days. See [`ios/README.md`](ios/README.md) for details, including how to add **Tally Today** to the Home Screen.
+or download `Tally.ipa` from the latest `ios-v*` GitHub release and choose it in SideStore. AltStore uses AltServer, while iloader can load `Tally.ipa` directly. Keep the **Tally Widgets** extension enabled when signing so the App Group is provisioned for the Home Screen widget. Free accounts are limited to three active apps and app extensions combined (including the sideloader), have a 10 App ID weekly limit, and must refresh every seven days. See [`ios/README.md`](ios/README.md) for details, including how to add **Tally Today** to the Home Screen.
+
+The optional [LiveContainer](https://livecontainer.github.io/docs/installation) path runs Tally as a guest app inside one signed app. LiveContainer does not support guest app extensions or apply guest App Group entitlements, so **Tally Today is unavailable**; a direct SideStore, AltStore or iloader installation is required for the widget. The LiveContainer path is app-only and has not been verified on a physical device with Tally.
 
 ### Installable PWA
 
@@ -131,7 +133,7 @@ as a source, or download `Tally.ipa` from the latest `ios-v*` GitHub release, th
 2. Install it: on iPhone or iPad use Safari's **Share → Add to Home Screen**; on Android use Chrome's menu → **Install app** (or **Add to Home screen**).
 3. Launch Tally from the Home Screen. Data is stored in IndexedDB in that browser profile.
 
-The root URL serves a product landing page with an interactive check-in demo, a bento feature overview, PWA and AltStore install options and links to the technical docs. The app runs at `/app`, and installed PWAs launch there directly.
+The root URL serves a product landing page with an interactive check-in demo, a bento feature overview, PWA and SideStore install options with an optional LiveContainer note, and links to the technical docs. The app runs at `/app`, and installed PWAs launch there directly.
 
 Browser reminders are capability-limited compared with iOS local notifications. The web app preserves reminder configuration and requests permission where available, but does not fake unsupported background scheduling.
 
@@ -140,11 +142,11 @@ Browser reminders are capability-limited compared with iOS local notifications. 
 The web/PWA, sync server and native iOS apps share one semantic version number (`package.json` and `ios/Version.xcconfig`). Releases from the same `main` branch use separate tag namespaces:
 
 - `vX.Y.Z` — web/PWA and server releases. Notes live in [`CHANGELOG.md`](CHANGELOG.md); publishing the GitHub release triggers the PWA deployment webhook.
-- `ios-vX.Y.Z` — native iOS releases for the same version. Notes live in [`ios/CHANGELOG.md`](ios/CHANGELOG.md). Tagging runs [`.github/workflows/ios-release.yml`](.github/workflows/ios-release.yml), publishes `Tally.ipa` and updates [`ios/altstore.json`](ios/altstore.json).
+- `ios-vX.Y.Z` — native iOS releases for the same version. Notes live in [`ios/CHANGELOG.md`](ios/CHANGELOG.md). Tagging runs [`.github/workflows/ios-release.yml`](.github/workflows/ios-release.yml), publishes `Tally.ipa` and updates the AltSource-compatible [`ios/altstore.json`](ios/altstore.json).
 
-Existing iOS releases made before the merge remain available under their original `v*` tags and in the AltStore version history.
+Existing iOS releases made before the merge remain available under their original `v*` tags and in the AltSource version history.
 
-`CI` runs typecheck, lint, tests, build and production dependency audit for the web/server project, plus `mkdocs build --strict` for the documentation. The Docs workflow deploys the MkDocs site to `https://giraycoskun.github.io/Tally/` on pushes to `main`. Publishing a `vX.Y.Z` GitHub release triggers the PWA deployment webhook, and the iOS release workflow regenerates the Xcode project, runs unit tests, archives an unsigned build and publishes the AltStore source.
+`CI` runs typecheck, lint, tests, build and production dependency audit for the web/server project, plus `mkdocs build --strict` for the documentation. The Docs workflow deploys the MkDocs site to `https://giraycoskun.github.io/Tally/` on pushes to `main`. Publishing a `vX.Y.Z` GitHub release triggers the PWA deployment webhook, and the iOS release workflow regenerates the Xcode project, runs unit tests, archives an unsigned build and publishes the AltSource-compatible source.
 
 ## License
 

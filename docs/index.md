@@ -45,14 +45,14 @@ flowchart TB
 - **Home Screen widget (iOS):** `Tally Today` in small and medium sizes, with a per-habit completion ring, last-7-days strip and habit rows, plus tap-to-complete buttons that update the widget immediately and save to Tally when the app opens.
 - **PWA:** installable manifest, standalone display, offline app shell, service worker precaching, update registration and `/app` as the installed start URL.
 - **Sync auth foundation:** username and one-time sync code registration, Argon2id-hashed sync codes, SHA-256-hashed session tokens, session management and rate-limited login.
-- **iOS distribution:** ad-hoc signed sideload IPA via AltStore/SideStore with `ios-vX.Y.Z` release tags and an AltStore source JSON.
+- **iOS distribution:** ad-hoc signed sideload IPA via SideStore, with AltStore and iloader as alternative installers, `ios-vX.Y.Z` release tags and an AltSource-compatible source JSON (`ios/altstore.json`); an optional LiveContainer guest path is app-only.
 
 ## Current limits
 
 - Habit data does not sync between devices. The server only handles account authentication and sessions; web data stays in IndexedDB and iOS data stays in SwiftData. Use JSON export/import to move data.
 - Web reminders cannot schedule durable background notifications like iOS local notifications. The web app preserves reminder configuration and requests permission rather than faking unsupported scheduling.
 - The sync account UI exists only in the web PWA. The native iOS app is local-only.
-- The iOS app has a Home Screen-only Today widget in small and medium sizes with tap-to-complete controls; it has no Lock Screen accessories, configurable widget options, Siri-discoverable App Intents or APNs. Free AltStore provisioning requires a seven-day refresh and keeping the `Tally Widgets` extension enabled.
+- The iOS app has a Home Screen-only Today widget in small and medium sizes with tap-to-complete controls; it has no Lock Screen accessories, configurable widget options, Siri-discoverable App Intents or APNs. Free provisioning through SideStore, AltStore or iloader requires a seven-day refresh and keeping the `Tally Widgets` extension enabled. LiveContainer guest apps cannot use app extensions or widgets or receive guest App Group entitlements, so **Tally Today** requires a direct SideStore, AltStore or iloader installation.
 
 ## Documentation map
 
@@ -62,7 +62,7 @@ flowchart TB
 - [Data model](data-model.md): TypeScript and SwiftData models, export format, validation and compatibility.
 - [Sync server](sync-server.md): Fastify app, SQLite schema, migrations, authentication and rate limits.
 - [API reference](api.md): endpoints, payloads, status codes and examples.
-- [Native iOS](native-ios.md): SwiftUI structure, SwiftData, notifications, export/import, testing and AltStore releases.
+- [Native iOS](native-ios.md): SwiftUI structure, SwiftData, notifications, export/import, testing and sideload distribution.
 - [Security](security.md): trust boundaries, controls, deployment checklist and limitations.
 - [Testing](testing.md): test suites, commands and CI coverage.
 - [Deployment and releases](deployment.md): self-hosting, shared versioning, release tags, iOS workflow and GitHub Pages.

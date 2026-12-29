@@ -2,9 +2,11 @@
 
 The native SwiftUI client for Tally, a local-first habit tracker. Habits,
 entries and settings live on device with SwiftData. The app is released as a
-sideload IPA for AltStore and SideStore: the IPA carries an ad-hoc signature
-only so the sideloader can discover the shared App Group, then AltStore or
-SideStore re-signs it with the user's own Apple ID.
+sideload IPA for SideStore, with AltStore and iloader as alternative
+installers: the IPA carries an ad-hoc signature only so the sideloader can
+discover the shared App Group, then the sideloader re-signs it with the user's
+own Apple ID. The source JSON keeps the AltSource-compatible `ios/altstore.json`
+filename so existing clients remain compatible.
 
 ![Home](altstore/screenshots/home.png)
 
@@ -22,12 +24,12 @@ ios/
   TallyWidgets/             WidgetKit extension: Tally Today (small and medium)
   TallyTests/               Swift Testing unit tests
   TallyUITests/             XCUITest UI tests
-  altstore.json             AltStore/SideStore source
+  altstore.json             AltSource-compatible source consumed by SideStore
   altstore/                 Source icon and screenshots
   project.yml               XcodeGen project definition
   Version.xcconfig          Marketing version and build number
   CHANGELOG.md              Release notes extracted by the release workflow
-  scripts/                  Changelog, AltStore and sideload signing helpers
+  scripts/                  Changelog, AltSource updater and sideload signing helpers
 ```
 
 The generated `Tally.xcodeproj` is committed so the app opens without XcodeGen.
@@ -68,13 +70,16 @@ open Tally.xcodeproj
   snapshot. Tapping elsewhere on the widget opens Tally.
 - **App Group resolution.** The canonical group is
   `group.giraycoskun.dev.Tally`, declared in both entitlements and
-  `TallyAppGroupIdentifier` in both Info.plists. AltStore/SideStore re-sign
-  under the user's team and rename the group; `TallyAppGroup` resolves the
-  granted group at runtime from the canonical ID, `ALTAppGroups` (own bundle
-  and containing app) or `embedded.mobileprovision` App Groups, trying
-  `containerURL(forSecurityApplicationGroupIdentifier:)` for each candidate. If
-  no group is granted, the app skips snapshot writes and the widget shows its
-  empty state.
+  `TallyAppGroupIdentifier` in both Info.plists. SideStore re-signs under the
+  user's team and registers the group in the embedded provisioning profile
+  (AltStore-compatible signing writes the renamed group into `ALTAppGroups`);
+  `TallyAppGroup` resolves the granted group at runtime from the canonical ID,
+  `ALTAppGroups` (own bundle and containing app) or `embedded.mobileprovision`
+  App Groups, trying `containerURL(forSecurityApplicationGroupIdentifier:)` for
+  each candidate. If no group is granted, the app skips snapshot writes and the
+  widget shows its empty state. LiveContainer guest apps do not apply guest
+  entitlements and cannot register app extensions, so the widget requires a
+  direct SideStore, AltStore or iloader install.
 - **Day boundary.** `DateService.shared` applies the configurable day switch
   hour (0–6 AM, stored in `UserDefaults`) to every date calculation. Midnight
   dates are treated as day markers and are not transformed a second time. The
@@ -115,8 +120,10 @@ still need a physical-device check; the app has no APNs push capability.
 
 ## Add the Home Screen widget
 
-1. Install the app with AltStore, SideStore or Xcode and open Tally once. Debug
-   builds seed sample habits; Release builds start empty until you add habits.
+1. Install the app with SideStore or Xcode and open Tally once. Keep **Tally
+   Widgets** enabled when SideStore asks about app extensions; the LiveContainer
+   guest path cannot use the widget. Debug builds seed sample habits; Release
+   builds start empty until you add habits.
 2. Long-press an empty area of the Home Screen, tap **Edit** (the paintbrush),
    then **Add Widget**.
 3. Search for **Tally**, choose **Tally Today**, pick the small or medium preview
@@ -135,9 +142,9 @@ The small widget's action pill completes the first unfinished habit (multi-count
 habits advance one step at a time) and switches to **All done today** when
 everything is complete. Medium checkmarks toggle completion for today, including
 undoing a completion. Widget taps update the widget immediately and are saved to
-SwiftData the next time Tally opens or returns to the foreground. Keep the
-**Tally Widgets** extension enabled when sideloading so the App Group is
-provisioned for both bundles.
+SwiftData the next time Tally opens or returns to the foreground. When
+sideloading with SideStore, keep the **Tally Widgets** extension enabled so the
+App Group is provisioned for both bundles.
 
 ## Tests
 
@@ -160,36 +167,81 @@ resolution, provisioning-profile parsing, publisher projection and snapshot
 store round trips, using Swift Testing and an in-memory SwiftData container
 where needed.
 
-## Install with AltStore or SideStore
+## Install with SideStore, AltStore or iloader
 
-No paid Apple Developer account is required.
+No paid Apple Developer account is required. SideStore is recommended for the
+full app and the **Tally Today** widget; AltStore and iloader can also load
+`Tally.ipa`.
 
-1. Install [AltStore](https://altstore.io/) (with AltServer on a Mac/PC) or
-   [SideStore](https://sidestore.io/).
+### SideStore
+
+1. Install [SideStore](https://docs.sidestore.io/docs/installation/prerequisites)
+   with its official guide: connect to a computer once with
+   [iloader](https://iloader.app/), trust the developer app, enable Developer
+   Mode and connect LocalDevVPN.
 2. Add the source
    `https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json`
-   or download `Tally.ipa` from the latest GitHub release.
-3. In AltStore, open **My Apps**, tap **+**, choose the IPA and sign in with your
-   Apple ID. Keep the **Tally Widgets** extension enabled when signing.
-4. Keep Background App Refresh enabled so AltStore can renew the seven-day
-   free-account signature.
+   in SideStore (SideStore accepts AltSource JSON; the filename is kept for
+   compatibility), or download `Tally.ipa` from the latest `ios-v*` GitHub
+   release and choose it in **My Apps**.
+3. Sign in with your Apple Account. When SideStore asks about app extensions,
+   keep **Tally Widgets** enabled: choose **Keep App Extensions (Use Main
+   Profile)** to avoid registering an extra App ID on a free account, or **Keep
+   App Extensions (Register App ID for Each Extension)** to give the widget its
+   own App ID. **Remove App Extensions** disables the widget.
+4. Keep Wi-Fi and LocalDevVPN connected when installing, updating or
+   refreshing, and keep Background App Refresh enabled so SideStore can renew
+   the seven-day free-account signature.
 
-The app and widget share one App Group. AltStore writes the re-signed group name
-into `ALTAppGroups`; SideStore registers it under your team and records it in
-the embedded provisioning profile. Tally checks both at runtime, so the widget
-keeps working when the group is renamed. Removing the widget extension or
-denying the App Group leaves the app usable but disables the widget.
+The app and widget share one App Group. SideStore registers the group under your
+team (usually `group.giraycoskun.dev.Tally.<TEAMID>`) and records it in the
+embedded provisioning profile; `TallyAppGroup` reads the profile and
+`ALTAppGroups` so the widget resolves the renamed group at runtime. Removing the
+widget extension or denying the App Group leaves the app usable but disables
+the widget.
 
-Free Apple IDs can sign at most three sideloaded apps. A build expires after
-seven days unless AltStore refreshes it. Refresh before it expires to keep the
-app and its data.
+Free Apple IDs are limited to three active apps and app extensions combined
+(including the sideloader) and 10 App IDs per week. A build expires after seven
+days unless SideStore refreshes it. Refresh before expiry to keep the app and
+its data.
+
+Sideloader re-signing (SideStore, AltStore and iloader) and the widget's App
+Group are covered by the resolver unit tests but have not been verified on a
+physical device in this repository. If **Tally Today** stays empty after a
+SideStore install, confirm the extension was kept and refresh Tally in
+SideStore before removing the widget.
+
+### AltStore and iloader
+
+- [AltStore](https://altstore.io/) installs Tally through AltServer and needs
+  AltServer available for refreshes. Add the AltSource-compatible source or
+  choose `Tally.ipa` in **My Apps**, and keep **Tally Widgets** enabled when
+  signing.
+- [iloader](https://iloader.app/) is a desktop companion that can load
+  `Tally.ipa` directly. Keep **Tally Widgets** enabled; iloader applies
+  AltStore-style App Groups to app extensions.
+
+### Optional: LiveContainer
+
+[LiveContainer](https://livecontainer.github.io/docs/installation) can run Tally
+as a guest app inside one signed app, avoiding a separate app slot for Tally.
+Install LiveContainer from its official guide (standalone requires SideStore
+0.6.2+, or use LiveContainer + SideStore to bundle both in one slot), import
+`Tally.ipa`, and enable LiveContainer's **Fix Local Notification** app setting
+if reminders do not work.
+
+LiveContainer's documentation says guest apps cannot use app extensions or
+widgets and guest app entitlements are not applied to the host app. Tally's
+**Tally Today** widget and its shared App Group snapshot therefore require a
+direct SideStore, AltStore or iloader installation. The LiveContainer path is
+app-only and has not been verified on a physical device with Tally.
 
 ## Release a new version
 
 Both clients share the same semantic version number. The iOS app uses tags named
 `ios-vX.Y.Z`, so web/server tags (`vX.Y.Z`) never trigger an iOS release.
 Existing releases made before the monorepo merge live under their original
-`vX.Y.Z` tags and stay in the AltStore version history.
+`vX.Y.Z` tags and stay in the AltSource version history.
 
 1. Update `Version.xcconfig`:
 
@@ -218,7 +270,7 @@ profile, ad-hoc signatures and the App Group on both bundles, updates
 `altstore.json` to a draft GitHub release, and publishes it last so
 immutable-release protection locks a complete release.
 
-AltStore source updates need a token with write access to `main`. If branch
+AltSource updates need a token with write access to `main`. If branch
 protection blocks `GITHUB_TOKEN`, allow the Actions bot to push that one file
 or move the source update to a small dedicated workflow. To resume an
 interrupted draft release without moving its tag, run the `iOS release`
@@ -242,8 +294,19 @@ tag.
   small widget completes the next unfinished habit; medium checkmarks toggle
   completion for today, including undo. Tapping elsewhere on the widget opens
   Tally.
-- **Sideloading must keep the App Group and widget extension.** If a sideloader
-  strips the extension or the App Group entitlement, the widget shows its empty
-  state. The app and widget also count as separate App IDs under the user's team.
-- **Free provisioning expires.** AltStore/SideStore must refresh the signature
-  every seven days.
+- **Sideloading must keep the App Group and widget extension.** When SideStore
+  asks about extensions, keep **Tally Widgets** enabled (**Use Main Profile**
+  avoids an extra App ID on a free account; **Register App ID for Each
+  Extension** gives the widget its own App ID). Keep **Tally Widgets** enabled
+  when signing with AltStore or iloader too. If a sideloader strips the
+  extension or the App Group entitlement, the widget shows its empty state.
+  Direct SideStore, AltStore or iloader installation is required for the
+  widget; LiveContainer guest apps cannot use extensions or guest App Group
+  entitlements.
+- **Physical-device verification.** The App Group resolver is covered by unit
+  tests, but SideStore, AltStore and iloader re-signing and LiveContainer
+  behavior have not been verified on a physical device in this repository. If
+  **Tally Today** stays empty after a sideload, confirm the extension was kept
+  and refresh the app with the sideloader.
+- **Free provisioning expires.** The sideloader must refresh the signature every
+  seven days.

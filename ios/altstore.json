@@ -15,7 +15,7 @@
       "bundleIdentifier": "giraycoskun.dev.Tally",
       "developerName": "Giray Coskun",
       "subtitle": "Simply Habit Tracking",
-      "localizedDescription": "Available only on Altstore as a Hobby Project.",
+      "localizedDescription": "A local-first habit tracker with a Home Screen widget.",
       "iconURL": "https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore/icon-512.png",
       "tintColor": "#3a3471",
       "category": "utilities",

@@ -168,7 +168,7 @@ jobs:
 
           unzip -l "$APP_NAME.ipa" > "$RUNNER_TEMP/ipa-listing.txt"
           if grep -q 'embedded.mobileprovision' "$RUNNER_TEMP/ipa-listing.txt"; then
-            echo "The IPA contains a provisioning profile; AltStore expects an unsigned build." >&2
+            echo "The IPA contains a provisioning profile; SideStore expects an unsigned build." >&2
             exit 1
           fi
           if ! grep -q "Payload/$APP_NAME.app/PlugIns/TallyWidgets.appex/TallyWidgets" "$RUNNER_TEMP/ipa-listing.txt"; then
@@ -184,7 +184,7 @@ jobs:
           test -f "$RUNNER_TEMP/ipa/Payload/$APP_NAME.app/PlugIns/TallyWidgets.appex/TallyWidgets"
           test -f "$RUNNER_TEMP/ipa/Payload/$APP_NAME.app/PlugIns/TallyWidgets.appex/Metadata.appintents/extract.actionsdata"
 
-          # AltStore reads entitlements from the ad-hoc signatures, then re-signs
+          # SideStore reads entitlements from the ad-hoc signatures, then re-signs
           # both bundles and renames the App Group for the user's team.
           VERIFY_DIR="$RUNNER_TEMP/ipa-verify"
           rm -rf "$VERIFY_DIR"
@@ -229,26 +229,30 @@ jobs:
           {
             echo "## Tally for iOS v$VERSION"
             echo
-            echo "Sideload IPA for **AltStore**, **SideStore** or a self-signed Xcode build. No paid Apple Developer account is required."
+            echo "Sideload IPA for **SideStore** or a self-signed Xcode build. No paid Apple Developer account is required."
             echo
-            echo "The app and **Tally Widgets** extension share an App Group so the Home Screen widget can show your habits. The IPA carries an ad-hoc signature with that App Group so your sideloader can discover and provision it; your own Apple ID replaces that signature when you install."
+            echo "The app and **Tally Widgets** extension share an App Group so the Home Screen widget can show your habits. The IPA carries an ad-hoc signature with that App Group so SideStore can discover and provision it; your own Apple ID replaces that signature when you install."
             echo
             echo "### What's new"
             echo
             cat "$RUNNER_TEMP/changelog.md"
             echo
-            echo "### Install"
+            echo "### Install with SideStore"
             echo
-            echo "1. Install [AltStore](https://altstore.io/) (or [SideStore](https://sidestore.io/)) and keep AltServer available for refreshes."
-            echo "2. Download \`Tally.ipa\` below, or add the AltStore source:"
+            echo "1. Install [SideStore](https://docs.sidestore.io/docs/installation/prerequisites) using its official guide (iloader and LocalDevVPN). AltServer is not required."
+            echo "2. Download \`Tally.ipa\` below, or add the AltSource-compatible source:"
             echo "   \`https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json\`"
-            echo "3. In AltStore, open **My Apps**, tap **+**, choose the IPA and sign in with your Apple ID."
-            echo "4. Keep the **Tally Widgets** extension enabled when signing. Removing it disables the Home Screen widget."
-            echo "5. Keep Background App Refresh enabled so AltStore can renew the 7-day free-account signature."
+            echo "3. In SideStore, open **My Apps**, tap **+**, choose the IPA and sign in with your Apple Account."
+            echo "4. Keep **Tally Widgets** enabled when SideStore asks about app extensions. **Remove App Extensions** disables the Home Screen widget. **Use Main Profile** avoids an extra App ID on a free account."
+            echo "5. Keep Wi-Fi and LocalDevVPN connected for installs and refreshes, and keep Background App Refresh enabled so SideStore can renew the 7-day free-account signature."
+            echo
+            echo "AltStore (with AltServer) and iloader can also load \`Tally.ipa\`; keep **Tally Widgets** enabled when signing."
             echo
             echo "After installing, add the **Tally Today** widget (small or medium) from the Home Screen widget gallery."
             echo
-            echo "Free Apple IDs can sign at most three sideloaded apps, and builds expire after seven days unless refreshed. The app and widget extension use separate App IDs and share one App Group provisioned by your sideloader."
+            echo "**Optional LiveContainer path (app-only):** LiveContainer guest apps cannot use app extensions or widgets and guest App Group entitlements are not applied, so **Tally Today is unavailable**. Install LiveContainer from https://livecontainer.github.io/docs/installation and import \`Tally.ipa\` as a guest app. This path has not been device-tested with Tally."
+            echo
+            echo "Free Apple IDs are limited to three active apps and app extensions combined (including SideStore) and 10 App IDs per week; builds expire after seven days unless refreshed. The app and widget extension share one App Group provisioned by SideStore."
             echo
             echo "### Build details"
             echo

@@ -144,7 +144,7 @@ Releases from `main` use separate tag namespaces so either client can ship indep
 | `vX.Y.Z` | Web/PWA and sync server | GitHub release with notes from `CHANGELOG.md`; publishing the release triggers the configured PWA deployment webhook (no in-repo publish workflow) |
 | `ios-vX.Y.Z` | Native iOS app | Runs `.github/workflows/ios-release.yml`; notes in `ios/CHANGELOG.md` |
 
-Pre-merge iOS releases remain under their original `v*` tags in AltStore history.
+Pre-merge iOS releases remain under their original `v*` tags in AltSource version history.
 
 ### PWA release
 
@@ -170,12 +170,12 @@ The workflow runs only in `giraycoskun/Tally` and performs:
 
 1. **Validate:** require tag matching `^ios-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`, verify the tagged commit is an ancestor of `origin/main`, verify `MARKETING_VERSION` in `ios/Version.xcconfig` matches the tag version, and verify `ios/scripts/extract-changelog.py <version> ios/CHANGELOG.md` finds a non-empty section.
 2. **Build and test:** check out the tagged commit, resolve version, build number (`GITHUB_RUN_NUMBER`) and release notes, install XcodeGen if needed, regenerate `Tally.xcodeproj`, run `TallyTests` on an available iPhone simulator with manual signing disabled.
-3. **Archive, sign and package:** run `xcodebuild archive` for generic iOS Release with signing disabled, then run `ios/scripts/prepare-sideload-app.sh` to ad-hoc sign `TallyWidgets.appex` and `Tally.app` with the shared App Group entitlement. Copy `Tally.app` into `Payload/`, zip into `Tally.ipa`, reject any embedded provisioning profile, verify the widget executable, widget App Intents metadata, `CFBundleIdentifier`/widget bundle id, `CFBundleShortVersionString`, ad-hoc signatures and the App Group on both bundles, record size and SHA-256, and upload the IPA as a workflow artifact. AltStore/SideStore re-sign both bundles with the user's identity and rename the App Group; the app resolves it at runtime.
+3. **Archive, sign and package:** run `xcodebuild archive` for generic iOS Release with signing disabled, then run `ios/scripts/prepare-sideload-app.sh` to ad-hoc sign `TallyWidgets.appex` and `Tally.app` with the shared App Group entitlement. Copy `Tally.app` into `Payload/`, zip into `Tally.ipa`, reject any embedded provisioning profile, verify the widget executable, widget App Intents metadata, `CFBundleIdentifier`/widget bundle id, `CFBundleShortVersionString`, ad-hoc signatures and the App Group on both bundles, record size and SHA-256, and upload the IPA as a workflow artifact. SideStore, AltStore and iloader re-sign both bundles with the user's identity and record the team-scoped App Group in the provisioning profile or `ALTAppGroups`; the app resolves it at runtime.
 4. **Stage release:** create or update a draft GitHub release (notes include changelog, install steps and build details) and upload `Tally.ipa`. If the release is already published with an IPA, leave it unchanged; if published without an IPA, fail because published releases are immutable.
-5. **Update AltStore source:** check out `origin/main` in a temporary worktree, run `ios/scripts/update-altstore.py` to add the version entry pointing at the release download URL, commit `chore(ios): publish AltStore source for ios-vX.Y.Z [skip ci]` to `main` (retrying rebase/push), and upload the updated `ios/altstore.json` to the draft release.
+5. **Update the AltSource-compatible source:** check out `origin/main` in a temporary worktree, run `ios/scripts/update-altstore.py` to add the version entry pointing at the release download URL, commit `chore(ios): publish AltStore source for ios-vX.Y.Z [skip ci]` to `main` (retrying rebase/push), and upload the updated `ios/altstore.json` to the draft release.
 6. **Publish:** flip the draft release to published and mark it latest.
 
-The AltStore source URL is `https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json`. AltStore source updates require Actions to be able to push `main`; if branch protection blocks `GITHUB_TOKEN`, allow the Actions bot for `ios/altstore.json` or move the source update to a dedicated workflow.
+The AltSource-compatible source URL consumed by SideStore is `https://raw.githubusercontent.com/giraycoskun/Tally/main/ios/altstore.json`. Source updates require Actions to be able to push `main`; if branch protection blocks `GITHUB_TOKEN`, allow the Actions bot for `ios/altstore.json` or move the source update to a dedicated workflow.
 
 ### Release checklist
 
@@ -184,7 +184,7 @@ The AltStore source URL is `https://raw.githubusercontent.com/giraycoskun/Tally/
 3. Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm audit --omit=dev`, the full iOS test suite, and `mkdocs build --strict` if docs changed.
 4. Commit and push or merge the release commit to `main`; wait for `CI` and `Docs` success and verify `https://giraycoskun.github.io/Tally/` updates.
 5. Tag `vX.Y.Z`, push the tag, and publish a GitHub release with notes from `CHANGELOG.md` to trigger the PWA deployment webhook; push `ios-vX.Y.Z` to trigger the iOS release workflow.
-6. Verify the deployed PWA at its host, the GitHub releases, the AltStore source entry, the `Tally.ipa` asset and its checksum.
+6. Verify the deployed PWA at its host, the GitHub releases, the AltSource-compatible source entry, the `Tally.ipa` asset and its checksum.
 
 ### Documentation deployment verification
 

@@ -75,7 +75,7 @@ flowchart TB
 - Import validation rejects malformed fields, out-of-range values and oversized collections before applying changes.
 - Notifications are local (`UNUserNotificationCenter`), not push notifications; there is no APNs entitlement or server dependency.
 - Notification history is stored locally in `UserDefaults` under `notificationHistory_v1`. Records hold the notification title and body, habit UUID, delivery time and read time for up to 100 recent deliveries; Reset All Data clears them along with delivered notifications. JSON exports include preferences and inbox history, so treat export files as private local backups; sync account tokens and device profiles are never exported.
-- The app is unsigned in release artifacts and self-signed by the user through AltStore/SideStore. Apple's seven-day free provisioning expiry applies.
+- The app is unsigned in release artifacts and self-signed by the user through SideStore, AltStore or iloader. Apple's seven-day free provisioning expiry applies. LiveContainer guest apps do not receive Tally's guest entitlements and cannot use the widget extension.
 
 ## Secrets and operational hygiene
 
