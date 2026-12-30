@@ -16,10 +16,10 @@
 │   │   ├── db/                   Dexie database and settings helpers
 │   │   ├── hooks/                Live data loading, day-boundary clock
 │   │   ├── models/               Habit, entry, settings, device and sync types
-│   │   ├── services/             Habit logic, statistics, repository, export, reminders, sync auth
+│   │   ├── services/             Habit logic, statistics, repository, export, reminders, sync auth/data
 │   │   ├── theme/                Theme palettes and global CSS
 │   │   └── utils/                Local-calendar date helpers
-│   └── server/                   Fastify sync auth server
+│   └── server/                   Fastify auth and habit sync server
 │       ├── app.ts / index.ts     Server factory and process entry point
 │       ├── auth/                 Credentials, schemas, service and routes
 │       ├── config/               Zod environment loading
@@ -46,25 +46,26 @@ flowchart LR
         APP --> DEXIE
     end
     subgraph Server["Self-hosted server"]
-        FASTIFY["Fastify /api"]
-        SQLITE["SQLite<br/>users · devices · sessions · login_attempts"]
+        FASTIFY["Fastify /api<br/>auth + /api/sync"]
+        SQLITE["SQLite<br/>users · devices · sessions · sync_habits · sync_entries"]
         FASTIFY --> SQLITE
     end
-    APP -->|"optional sync auth (same-origin /api)"| FASTIFY
+    APP -->|"optional account sync (same-origin /api)"| FASTIFY
     subgraph Device["iOS 17+ device"]
         SWIFTUI["SwiftUI app"]
         SWIFTDATA["SwiftData store"]
         SWIFTUI --> SWIFTDATA
     end
+    SWIFTUI -->|"optional HTTPS account sync"| FASTIFY
     DEXIE <-->|"JSON export / import"| SWIFTDATA
 ```
 
 Tally is local-first on purpose:
 
-- **The PWA owns its data.** Habits, entries, settings and sync account state live in IndexedDB. The sync server never receives habit data.
-- **The iOS app owns its data.** Habits and entries live in SwiftData on device and the app makes no network calls.
-- **The server is an auth foundation.** It manages users, devices, sessions and login attempts so habit-data sync can be added later without changing credential handling.
-- **Both clients share one data contract.** The habit fields, day-boundary rules, statistics semantics and JSON export shape are mirrored between TypeScript and Swift.
+- **The PWA owns its data.** Habits, entries, settings and sync account state live in IndexedDB. When the user connects an account, habits and entries also sync to that account; device-only settings and tokens stay local.
+- **The iOS app owns its data.** Habits and entries live in SwiftData on device. It uses the network only when the user connects a sync account in Settings.
+- **The server provides auth and account-scoped habit sync.** It manages users, devices, sessions and login attempts, and stores merged habit/entry records with revision cursors and deletion tombstones per user.
+- **Both clients share one data contract.** The habit fields, day-boundary rules, statistics semantics, JSON export shape and sync record semantics are mirrored between TypeScript and Swift.
 
 ## Routing and app shell
 
@@ -106,6 +107,8 @@ sequenceDiagram
 - `refresh()` re-reads settings, habits and the sync account after auth and settings actions.
 - `useTallyData` calls `ensureInitialSortOrder()` when habits load, normalizing legacy habits that all share one sort order by `createdAt`.
 - The sync auth client in `src/web/services/syncAuthService.ts` sends same-origin `/api/auth/*` requests with a bearer token from the local `syncAccount` record.
+- `src/web/services/syncService.ts` replicates habits, entries and tombstones with `POST /api/sync`; `useSync()` runs it after connect, on foreground/online events and from Settings, and pauses with an explicit replacement prompt when local state belongs to a different account.
+- Device-only preferences (`settings`) and the sync state/tombstones live in separate IndexedDB tables from synced data.
 
 ## Server request flow
 
@@ -124,9 +127,12 @@ sequenceDiagram
     Client->>Routes: GET /api/auth/sessions with Bearer token
     Routes->>Service: authenticateToken
     Service->>DB: lookup SHA-256 token hash, check expiry and revocation
+    Client->>Routes: POST /api/sync with Bearer token
+    Routes->>Service: authenticateToken
+    Routes->>DB: merge records by updatedAt, assign user revision, return deltas and touched records
 ```
 
-The server factory in `src/server/app.ts` registers health and auth routes. `src/server/index.ts` loads environment config, opens SQLite, runs pending migrations, starts Fastify and closes cleanly on `SIGINT`/`SIGTERM`.
+The server factory in `src/server/app.ts` registers health, auth and sync routes. `src/server/index.ts` loads environment config, opens SQLite, runs pending migrations, starts Fastify and closes cleanly on `SIGINT`/`SIGTERM`.
 
 ## Shared behavioral rules
 
@@ -158,7 +164,7 @@ Habits carry an integer `sortOrder`. New habits receive `max(sortOrder) + 1`. Bo
 
 ## Boundaries and extension points
 
-- **Habit sync is not implemented.** Adding it means defining habit/entry endpoints on the server, conflict rules and client replication. The existing auth session and device tables are the starting point.
+- **Habit sync is optional and account-scoped.** Sync uses client `updatedAt` last-writer-wins with device-id tie-breaks, deletion tombstones, per-user revision cursors and explicit local replacement on account mismatch. Device preferences, permissions, reminder delivery state and sync credentials are not synced. See [Sync server](sync-server.md).
 - **Reminder delivery differs by platform.** iOS has native scheduling; the web stores plans and requests permission, without durable background scheduling.
-- **Export/import is the cross-device bridge.** Keep `src/web/services/exportService.ts` and `ios/Tally/Core/ExportService.swift` aligned when adding habit fields.
+- **Export/import remains available with or without sync.** Keep `src/web/services/exportService.ts`, `ios/Tally/Core/ExportService.swift`, the sync schemas and both sync clients aligned when adding habit fields.
 - **Docs are part of CI.** `mkdocs build --strict` runs in `ci.yml` and `pages.yml`.

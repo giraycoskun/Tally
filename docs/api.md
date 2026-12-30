@@ -202,6 +202,93 @@ Requires bearer authentication. Revokes the current session.
 | --- | --- | --- |
 | 401 | `authentication_failed` | Missing or invalid bearer token |
 
+## Sync habits and entries
+
+### `POST /api/sync`
+
+Requires bearer authentication. Pushes local changes, merges them with the authenticated user's account data and returns changes since the client's cursor. See [Sync server](sync-server.md) for the merge and conflict rules.
+
+**Request body**
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `since` | integer | yes | Last applied server revision, `>= 0`; `0` pulls the full account |
+| `deviceId` | string | yes | UUID, lowercased and used as deterministic tie-breaker |
+| `changes` | object | yes | `habits` and `entries` arrays; defaults to empty |
+| `changes.habits[]` | record | no | Up to 1,000; `{ id, updatedAt, deleted, data? }` |
+| `changes.entries[]` | record | no | Up to 50,000; `{ id, updatedAt, deleted, data? }` |
+
+Each record has a normalized `id`, ISO `updatedAt`, boolean `deleted` and `data`. Deleted records are tombstones and may omit `data`; active records must include data with the same `id`. Habit data uses the same fields and bounds as JSON export validation. Entry data holds `id`, `habitId`, ISO `date`, `completed` and `count` 0–1,000. UUID-shaped ids are normalized lowercase. The body limit is 8 MiB.
+
+```json
+{
+  "since": 2,
+  "deviceId": "11111111-1111-4111-8111-111111111111",
+  "changes": {
+    "habits": [
+      {
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "updatedAt": "2026-12-30T10:00:00.000Z",
+        "deleted": false,
+        "data": {
+          "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "name": "Read",
+          "icon": "book.fill",
+          "colorHex": "#4CAF50",
+          "createdAt": "2026-02-01T00:00:00.000Z",
+          "frequency": "Daily",
+          "targetPerWeek": 7,
+          "dailyTarget": 1,
+          "sortOrder": 0,
+          "reminderEnabled": false,
+          "reminderType": "Single",
+          "reminderTime": null,
+          "reminderTimes": [],
+          "periodicStartTime": null,
+          "periodicEndTime": null,
+          "periodicIntervalHours": 2
+        }
+      }
+    ],
+    "entries": []
+  }
+}
+```
+
+**Response `200`**
+
+```json
+{
+  "revision": 3,
+  "serverTime": "2026-12-30T10:02:00.000Z",
+  "applied": 1,
+  "conflicts": 0,
+  "changes": {
+    "habits": [
+      {
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "updatedAt": "2026-12-30T10:00:00.000Z",
+        "deleted": false,
+        "data": { "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "name": "Read" }
+      }
+    ],
+    "entries": []
+  }
+}
+```
+
+- `revision` is the cursor to send as `since` on the next request.
+- `applied` counts records written in this request; `conflicts` counts incoming records rejected because a newer server version won.
+- `changes` includes all records with `revision > since` plus the final server version of every record touched by the request. If `since` is ahead of the server revision, the server performs a full resync.
+- Records are last-writer-wins by `updatedAt` (later wins), then `updatedBy` device id lexicographically for equal timestamps. Identical retransmissions are no-ops without a revision bump. Deletions are tombstones and can be beaten by a newer edit. All rows are strictly scoped to the authenticated user.
+
+**Errors**
+
+| Status | `error` | Cause |
+| --- | --- | --- |
+| 400 | `invalid_request` | Zod validation failed (invalid data, missing active data, bounds or body size) |
+| 401 | `authentication_failed` | Missing, invalid, revoked or expired bearer token |
+
 ## Client usage
 
 The web client wraps these endpoints in `src/web/services/syncAuthService.ts`:
@@ -212,3 +299,5 @@ The web client wraps these endpoints in `src/web/services/syncAuthService.ts`:
 - `revokeSession(account, sessionId)` calls the delete endpoint.
 - `disconnectSyncAccount({ forceLocal })` calls logout; a `401` is treated as already disconnected, while other network errors require explicit `forceLocal` acknowledgment before clearing local state.
 - Errors are surfaced as `SyncAuthError` with friendly messages mapped from the API error codes (`username_unavailable`, `rate_limited`, `registration_disabled`, default authentication failure).
+- `src/web/services/syncService.ts` implements `syncWithAccount(account)` and `replaceLocalDataWithAccount(account)` over `POST /api/sync`; `src/web/hooks/useSync.ts` triggers sync on connect, foreground/online events and the Settings Sync Now button.
+- The iOS client in `ios/Tally/Core/SyncService.swift` uses the same endpoints and merge semantics, with Keychain-backed session storage and a local JSON sync state file.

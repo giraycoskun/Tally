@@ -12,6 +12,7 @@ final class HabitEntry {
     var date: Date
     var completed: Bool
     var count: Int
+    var updatedAt: Date?
     var habit: Habit?
     
     init(date: Date, completed: Bool = false, count: Int = 0) {
@@ -19,5 +20,6 @@ final class HabitEntry {
         self.date = date
         self.completed = completed
         self.count = count
+        self.updatedAt = Date()
     }
 }

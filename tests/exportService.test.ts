@@ -128,8 +128,8 @@ describe("export import identity handling", () => {
     });
     const entries = await db.entries.toArray();
     expect(entries.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
-      { id: entryId, habitId, date: "2026-02-01T00:00:00.000Z", completed: true, count: 2 },
-      { id: secondEntryId, habitId: secondHabitId, date: "2026-02-02T00:00:00.000Z", completed: true, count: 1 }
+      { id: entryId, habitId, date: "2026-02-01T00:00:00.000Z", completed: true, count: 2, updatedAt: expect.any(String) },
+      { id: secondEntryId, habitId: secondHabitId, date: "2026-02-02T00:00:00.000Z", completed: true, count: 1, updatedAt: expect.any(String) }
     ].sort((a, b) => a.id.localeCompare(b.id)));
     expect(await db.settings.get("settings")).toEqual({
       id: "settings",

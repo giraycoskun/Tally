@@ -435,6 +435,7 @@ class ExportService {
         defaults: UserDefaults = .standard,
         inbox: NotificationInbox = .shared
     ) -> [Habit] {
+        let importedAt = Date()
         var habitsById: [UUID: Habit] = [:]
         existingHabits.forEach { habit in
             habitsById[habit.id] = habit
@@ -472,6 +473,7 @@ class ExportService {
 
                 habit.id = habitId ?? UUID()
                 habit.createdAt = exportHabit.createdAt
+                habit.updatedAt = importedAt
                 context.insert(habit)
                 habitsById[habit.id] = habit
                 nextSortOrder += 1
@@ -491,6 +493,7 @@ class ExportService {
             habit.periodicEndTime = exportHabit.periodicEndTime
             habit.periodicIntervalHours = exportHabit.periodicIntervalHours
             habit.createdAt = exportHabit.createdAt
+            habit.updatedAt = importedAt
             if exportHabit.hasExplicitSortOrder {
                 habit.sortOrder = exportHabit.sortOrder
             }
@@ -506,6 +509,7 @@ class ExportService {
                     existingEntry.date = entry.date
                     existingEntry.completed = entry.completed
                     existingEntry.count = entry.count
+                    existingEntry.updatedAt = importedAt
                 } else {
                     let habitEntry = HabitEntry(
                         date: entry.date,
@@ -513,6 +517,7 @@ class ExportService {
                         count: entry.count
                     )
                     habitEntry.id = entryId ?? UUID()
+                    habitEntry.updatedAt = importedAt
                     habitEntry.habit = habit
                     habit.entries.append(habitEntry)
                     context.insert(habitEntry)
@@ -521,6 +526,11 @@ class ExportService {
         }
 
         try? context.save()
+
+        SyncStateStore.shared.clearTombstones(
+            habitIds: exportData.habits.compactMap { UUID(uuidString: $0.id) },
+            entryIds: exportData.habits.flatMap { $0.entries.compactMap { UUID(uuidString: $0.id) } }
+        )
 
         if let settings = exportData.settings {
             defaults.set(settings.selectedTheme, forKey: "selectedTheme")

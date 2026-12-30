@@ -46,7 +46,7 @@ export async function ensureDeviceProfile(): Promise<DeviceProfile> {
   return profile;
 }
 
-async function authFetch(path: string, init: RequestInit, token?: string) {
+export async function authFetch(path: string, init: RequestInit, token?: string) {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -70,7 +70,9 @@ async function authFetch(path: string, init: RequestInit, token?: string) {
           ? "Too many login attempts. Try again later."
           : code === "registration_disabled"
             ? "Registration is disabled on this server."
-            : "Authentication failed.";
+            : code === "invalid_request"
+              ? "The server rejected the request."
+              : "Authentication failed.";
     throw new SyncAuthError(message, response.status, code);
   }
   return body;

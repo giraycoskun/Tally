@@ -219,6 +219,7 @@ struct EditHabitView: View {
         habit.periodicStartTime = reminderEnabled && reminderType == .periodic ? periodicStartTime : nil
         habit.periodicEndTime = reminderEnabled && reminderType == .periodic ? periodicEndTime : nil
         habit.periodicIntervalHours = periodicIntervalHours
+        habit.updatedAt = Date()
         try? modelContext.save()
         WidgetSnapshotPublisher.publish(context: modelContext)
         

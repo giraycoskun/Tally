@@ -21,14 +21,16 @@ Vitest is configured in `vitest.config.ts` with `environment: "node"`, `tests/**
 | `tests/repository.test.ts` | 6 | Settings persistence in IndexedDB, habit creation/toggling/deleting with cascaded entries, explicit reorder persistence, legacy shared sort-order normalization by creation date, serialized overlapping toggles and increments |
 | `tests/exportService.test.ts` | 8 | Shared package version stamping on exports, full round trip of habits, ordering, entries and settings into an empty database, legacy exports without settings preserving preferences, atomic rejection of invalid settings and imports, uppercase iOS UUID matching and lowercase canonical storage, malformed fields and collection bounds |
 | `tests/syncAuthService.test.ts` | 4 | Client disconnect behavior: confirmed logout deletes local account, `401` treated as disconnected, unreachable server keeps local account, explicit `forceLocal` fallback |
+| `tests/syncService.test.ts` | 8 | Web sync client against the real Fastify app through a fetch bridge and fake IndexedDB: first-connection merge with server data, bidirectional updates and fresh reconnect restore, offline edits/deletions retried later, deletion tombstones, conflict resolution and local-newer preservation, account-mismatch block plus explicit replacement preserving the other account, reset propagation and device-local preference separation |
 | `tests/server/auth.test.ts` | 10 | Username normalization, registration and one-time sync code, case-insensitive duplicate and race handling, registration disable flag, per-source registration limit and concurrency cap, login plus authenticated session listing/logout, per-source failure isolation, trusted vs untrusted `X-Forwarded-For` |
+| `tests/server/sync.test.ts` | 8 | Sync authentication/validation (including omitted optional reminder dates), push/pull records, incremental cursors and full resync when cursor is ahead, idempotent retransmission, last-writer-wins and device-id tie-break conflicts, tombstone propagation and newer-edit resurrection, strict account isolation |
 | `tests/server/health.test.ts` | 1 | `/api/health` response with migrated in-memory SQLite |
 
-Total at this revision: **42 tests across 6 files**.
+Total at this revision: **58 tests across 8 files**.
 
 ### Test patterns
 
-- Repository and export tests clear the Dexie tables in `beforeEach` and use the real repository/service functions.
+- Repository and export tests clear the Dexie tables in `beforeEach` and use the real repository/service functions; sync web tests also clear `syncState`, `syncTombstones`, devices and accounts and route global `fetch` to `app.inject` so client and server run together in-process.
 - Server tests create `openDatabase(":memory:")`, run `runMigrations(database)`, build Fastify with `logger: false`, inject requests with `app.inject(...)` and close both app and database in `afterEach`.
 - Registration limits can be overridden through `BuildServerOptions.registrationLimits` to test windows and concurrency deterministically.
 - Sync client tests stub global `fetch` with `vi.stubGlobal` and restore with `vi.unstubAllGlobals()`.
@@ -44,7 +46,7 @@ xcodebuild test \
   -only-testing:TallyTests
 ```
 
-Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **127 test cases** across unit and UI targets (97 unit tests and 30 UI tests, 33 UI test executions including launch variants).
+Drop `-only-testing:TallyTests` to also run `TallyUITests`. At this revision the iOS suite contains **132 test cases** across unit and UI targets (102 unit tests and 30 UI tests, 33 UI test executions including launch variants).
 
 ### Unit tests (`ios/TallyTests`)
 
@@ -60,6 +62,7 @@ Uses Swift Testing (`@Suite`, `@Test`, `#expect`) with in-memory SwiftData conta
 | `NotificationServiceTests.swift` | Periodic hour range/interval termination, reminders enabled default, disabled setting, completed habit scheduling tomorrow's reminder, import notification-permission prompt conditions, habit-id parsing from current and legacy identifiers, Mark Done category/action registration, multi-count increments, weekly completion, effective-day boundary handling, persistence and no-undo behavior, notification inbox deduplication, unread/read state, persistence and 100-record cap, restored-history merge preserving existing read state and deduplicating |
 | `ExportServiceTests.swift` | JSON encoding/decoding, app version stamping, ISO date format, fractional-second web exports, clean-install round trip of habits, ordering, completion history, reminders, settings and notification history, legacy exports preserving preferences/history, pending widget toggle reconciliation before export, validation rejects for non-positive targets/intervals and invalid ids/counts/enums/settings/history, explicit vs missing sort order, export file cleanup, import merge and returned habit list, Equatable behavior |
 | `WidgetTests.swift` | Daily/weekly widget progress, configured day-switch rollover without app launch, weekly reset, interactive toggle rules, stale-window shifts, legacy snapshot decoding, pending-toggle reconciliation into SwiftData, renamed App Group resolution for AltStore/SideStore, provisioning-profile parsing, SwiftData-to-snapshot projection and snapshot store round trips/version rejection |
+| `SyncServiceTests.swift` | 5 tests: sync state/tombstone persistence and clearing; signed-in merge of local and remote records, delta push of only changes and remote deletion application; conflict resolution that keeps newer local edits and accepts newer remote edits; account mismatch pausing sync and explicit local replacement; local deletion tombstone upload and clearing. Uses an injected transport, temporary state file, in-memory account store and SwiftData container. |
 
 ### UI tests (`ios/TallyUITests`)
 

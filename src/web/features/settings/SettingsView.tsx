@@ -1,4 +1,4 @@
-import { Copy, Download, Link2, LogOut, Mail, RotateCcw, RefreshCw, Star, Upload } from "lucide-react";
+import { AlertTriangle, Copy, Download, Link2, LogOut, Mail, RotateCcw, RefreshCw, Star, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AppSettings, HabitWithEntries, SyncAccount, ThemeName } from "../../models/habit";
 import { themeNames } from "../../theme/theme";
@@ -7,10 +7,12 @@ import { updateSettings } from "../../hooks/useLiveData";
 import { downloadExport, importData } from "../../services/exportService";
 import { resetAllData } from "../../services/repository";
 import { connectSyncAccount, disconnectSyncAccount, listSessions, registerSyncAccount, revokeSession, type SessionSummary } from "../../services/syncAuthService";
+import type { SyncController } from "../../hooks/useSync";
 
-export function SettingsView({ habits, settings, syncAccount, refresh }: { habits: HabitWithEntries[]; settings: AppSettings; syncAccount?: SyncAccount; refresh: () => void }) {
+export function SettingsView({ habits, settings, syncAccount, sync, refresh }: { habits: HabitWithEntries[]; settings: AppSettings; syncAccount?: SyncAccount; sync: SyncController; refresh: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmReplaceSync, setConfirmReplaceSync] = useState(false);
   const [syncMode, setSyncMode] = useState<"create" | "connect" | null>(null);
   const [syncCode, setSyncCode] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -121,7 +123,17 @@ export function SettingsView({ habits, settings, syncAccount, refresh }: { habit
           <div className="sync-stack">
             <div className="settings-row"><span>Status</span><strong>Connected</strong></div>
             <div className="settings-row"><span>Username</span><strong>{syncAccount.username}</strong></div>
+            <div className="settings-row"><span>Last Synced</span><strong>{sync.lastSyncedAt ? new Date(sync.lastSyncedAt).toLocaleString() : "Never"}</strong></div>
             <div className="settings-row"><span>Session Expires</span><strong>{new Date(syncAccount.expiresAt).toLocaleDateString()}</strong></div>
+            <p className="subtle">Habits and completion history sync to your Tally server. Theme, day boundary, reminders and notification permission stay on this device. Manual export/import remains available below.</p>
+            <button type="button" className="row-button" disabled={sync.syncing} onClick={() => void sync.syncNow()}><RefreshCw size={18} /> {sync.syncing ? "Syncing…" : "Sync Now"}</button>
+            {sync.mismatch ? (
+              <div className="sync-stack" role="alert">
+                <p className="form-error"><AlertTriangle size={16} /> This browser's local data was last synced with a different account, so sync is paused to protect both accounts. Export local data first if you want to keep it.</p>
+                <button type="button" className="danger-button" onClick={() => setConfirmReplaceSync(true)}>Replace Local Data with Account Data</button>
+              </div>
+            ) : null}
+            {sync.error ? <p className="form-error" role="alert">{sync.error}</p> : null}
             <button type="button" className="row-button" onClick={async () => {
               const result = await listSessions(syncAccount);
               setSessions(result.sessions);
@@ -171,7 +183,7 @@ export function SettingsView({ habits, settings, syncAccount, refresh }: { habit
           </div>
         ) : (
           <div className="sync-stack">
-            <p className="subtle">Tally works locally without an account. Enable sync to connect this browser to your self-hosted Tally server.</p>
+            <p className="subtle">Tally works locally without an account. Enable sync to connect this browser to your self-hosted Tally server. Syncing requires signing in to a sync account; manual export/import works without one.</p>
             <button type="button" className="row-button" onClick={() => setSyncMode("create")}><Link2 size={18} /> Create Sync Account</button>
             <button type="button" className="row-button" onClick={() => setSyncMode("connect")}><Link2 size={18} /> Connect Existing Account</button>
           </div>
@@ -192,10 +204,23 @@ export function SettingsView({ habits, settings, syncAccount, refresh }: { habit
         <div className="modal-backdrop" role="alertdialog" aria-modal="true">
           <div className="confirm-card">
             <h2>Reset All Data?</h2>
-            <p>This permanently deletes all habits and history from this browser.</p>
+            <p>This permanently deletes all habits and history from this browser.{syncAccount ? " Sync is connected, so this reset also deletes those habits and history from your sync account and other devices on the next sync." : ""}</p>
             <div className="button-row">
               <button type="button" className="secondary-button" onClick={() => setConfirmReset(false)}>Cancel</button>
               <button type="button" className="danger-button" onClick={async () => { await resetAllData(); setConfirmReset(false); refresh(); }}>Reset</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {confirmReplaceSync ? (
+        <div className="modal-backdrop" role="alertdialog" aria-modal="true">
+          <div className="confirm-card">
+            <h2>Replace Local Data?</h2>
+            <p>This deletes all habits and history on this browser and replaces them with the signed-in sync account's data. Export local data first if you need a copy. Your theme, day boundary and notification settings stay on this device.</p>
+            <div className="button-row">
+              <button type="button" className="secondary-button" onClick={() => setConfirmReplaceSync(false)}>Cancel</button>
+              <button type="button" className="danger-button" onClick={async () => { setConfirmReplaceSync(false); await sync.replaceLocalData(); }}>Replace Local Data</button>
             </div>
           </div>
         </div>

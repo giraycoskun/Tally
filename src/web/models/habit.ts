@@ -19,6 +19,7 @@ export interface Habit {
   periodicStartTime?: string | null;
   periodicEndTime?: string | null;
   periodicIntervalHours: number;
+  updatedAt?: string;
 }
 
 export interface HabitEntry {
@@ -27,6 +28,7 @@ export interface HabitEntry {
   date: string;
   completed: boolean;
   count: number;
+  updatedAt?: string;
 }
 
 export interface HabitWithEntries extends Habit {
@@ -45,6 +47,22 @@ export interface DeviceProfile {
   deviceId: string;
   name: string;
   createdAt: string;
+}
+
+export interface SyncTombstone {
+  key: string;
+  entity: "habit" | "entry";
+  recordId: string;
+  updatedAt: string;
+}
+
+export interface SyncStateRecord {
+  id: "state";
+  userId: string;
+  cursor: number;
+  habits: Record<string, string>;
+  entries: Record<string, string>;
+  lastSyncedAt: string | null;
 }
 
 export interface SyncAccount {

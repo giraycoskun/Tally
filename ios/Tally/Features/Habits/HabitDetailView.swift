@@ -80,6 +80,7 @@ struct HabitDetailView: View {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 NotificationService.shared.cancelReminder(for: habit)
+                SyncStateStore.shared.recordHabitDeletion(habit)
                 modelContext.delete(habit)
                 try? modelContext.save()
                 WidgetSnapshotPublisher.publish(context: modelContext)

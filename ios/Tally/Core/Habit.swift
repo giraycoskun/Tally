@@ -40,6 +40,7 @@ final class Habit {
     var icon: String
     var colorHex: String
     var createdAt: Date
+    var updatedAt: Date?
     var reminderTime: Date?
     var reminderTimes: [Date]
     var reminderEnabled: Bool
@@ -87,7 +88,9 @@ final class Habit {
         self.name = name
         self.icon = icon
         self.colorHex = colorHex
-        self.createdAt = Date()
+        let now = Date()
+        self.createdAt = now
+        self.updatedAt = now
         self.reminderTime = reminderTime
         self.reminderTimes = reminderTimes
         self.reminderEnabled = reminderEnabled
@@ -395,6 +398,7 @@ final class Habit {
                 existingEntry.completed = !isComplete
                 existingEntry.count = existingEntry.completed ? 1 : 0
             }
+            existingEntry.updatedAt = Date()
         } else {
             let initialCount = 1
             let isComplete = frequency == .daily ? initialCount >= dailyTarget : true
@@ -421,6 +425,7 @@ final class Habit {
                 existingEntry.completed = true
                 existingEntry.count = 1
             }
+            existingEntry.updatedAt = Date()
         } else {
             let isComplete = frequency == .daily ? 1 >= max(dailyTarget, 1) : true
             insertEntry(onEffectiveDay: effectiveDay, completed: isComplete, count: 1, context: context)
@@ -447,6 +452,7 @@ final class Habit {
         context: ModelContext
     ) {
         let newEntry = HabitEntry(date: effectiveDay, completed: completed, count: count)
+        newEntry.updatedAt = Date()
         newEntry.habit = self
         entries.append(newEntry)
         context.insert(newEntry)

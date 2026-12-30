@@ -6,7 +6,7 @@
 
 # Tally - Habit Tracker
 
-A local-first habit tracker built around three parts in one repository: an installable React PWA, a self-hosted sync authentication server and a native SwiftUI iOS app. Both clients share the same habit model, GitHub-style contribution grids, statistics, matte theme palette, JSON export format and configurable day boundary.
+A local-first habit tracker built around three parts in one repository: an installable React PWA, a self-hosted account sync server and a native SwiftUI iOS app. Both clients share the same habit model, GitHub-style contribution grids, statistics, matte theme palette, JSON export format, configurable day boundary and optional account sync protocol.
 
 Everyone has their own idea of a habit tracker, and most apps limit the number of habits. Tally is free, with no limits on habits or entries, and runs on your own server and device.
 
@@ -28,7 +28,7 @@ Everyone has their own idea of a habit tracker, and most apps limit the number o
 - **Themes and day boundary** — five matte themes and a configurable day switch hour shared by both clients.
 - **JSON export/import** — compatible between the iOS and web data structures.
 - **Local-first PWA** — IndexedDB persistence, standalone install, offline app shell and local habit tracking.
-- **Self-hosted sync authentication** — username plus server-generated high-entropy sync code, Argon2id-hashed codes, hashed session tokens and rate-limited login.
+- **Self-hosted account sync** — username plus server-generated high-entropy sync code, Argon2id-hashed codes, hashed session tokens, rate-limited login and account-scoped habit/entry sync with deletion tombstones and offline-friendly conflict resolution. Settings on both PWA and iOS can create or connect an account, sync and restore after reinstall.
 
 ## Architecture
 
@@ -37,7 +37,7 @@ Web PWA (React + IndexedDB) ──/api──> Tally sync server (Fastify + SQLit
 Native iOS (SwiftUI + SwiftData)      local-first, same model and export format
 ```
 
-The PWA stores habits, entries and settings in IndexedDB and works offline. Optional sync account registration, login and session management live in the Fastify server (`src/server`), which persists users, devices, sessions and login attempts in SQLite with Kysely migrations. The native iOS app stores its data locally with SwiftData and shares the same behavioral rules and JSON export format as the web app.
+The PWA stores habits, entries and settings in IndexedDB and works offline. Optional sync account registration, login, sessions and account-scoped habit/entry sync live in the Fastify server (`src/server`), which persists users, devices, sessions, login attempts and merged sync records with revision cursors and tombstones in SQLite using Kysely migrations. The native iOS app stores its data locally with SwiftData, shares the same behavioral rules and JSON export format, and can connect to the same sync account from Settings. Theme, day boundary, reminder preferences, notification permission and history, and widget placement remain device-local.
 
 ## Project Structure
 
@@ -106,14 +106,17 @@ python3 -m venv .venv
 
 ## Self-hosted sync server
 
-The server in `src/server` is the authentication foundation for sync accounts:
+The server in `src/server` provides sync accounts and account-scoped habit data sync:
 
 - `POST /api/auth/register` creates an account and returns a sync code once.
 - `POST /api/auth/login` exchanges username and sync code for a session token.
 - `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id` and `POST /api/auth/logout` manage sessions.
+- `POST /api/sync` pushes local habit/entry changes and deletion tombstones, merges them with last-writer-wins conflict resolution, assigns per-account revisions and returns changes since the client cursor plus touched records.
 - `GET /api/health` reports server and database health.
 
-The raw sync code is shown once at registration; the server stores only an Argon2id hash. Session tokens are returned to the client and stored only as SHA-256 hashes on the server.
+The raw sync code is shown once at registration; the server stores only an Argon2id hash. Session tokens are returned to the client and stored only as SHA-256 hashes on the server. Sync is optional: local use, offline tracking and JSON export/import need no account.
+
+To connect: run the server, open **Settings → Sync** on the PWA (same-origin `/api`) or iOS (enter the server URL), create an account or sign in with the sync code, then keep data in sync. After reinstalling iOS, sign in with the same username and sync code to restore habits and completion history; theme, permissions and widget placement stay device-managed. See the [sync server docs](docs/sync-server.md) for conflict rules, account isolation and restore details.
 
 ## Install on your phone
 

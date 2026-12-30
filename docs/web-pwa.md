@@ -16,6 +16,7 @@ The web client in `src/web/` is a React 18 single-page application built with Vi
 | Persistence | `src/web/db/database.ts`, `src/web/services/repository.ts` | Dexie schema and mutations |
 | Domain logic | `src/web/services/habitLogic.ts`, `statistics.ts`, `exportService.ts`, `reminderService.ts` | Pure calculations, validation and platform capabilities |
 | Sync auth client | `src/web/services/syncAuthService.ts` | Calls `/api/auth/*` and stores the current account |
+| Sync client and hook | `src/web/services/syncService.ts`, `src/web/hooks/useSync.ts` | `POST /api/sync` replication, conflict guards, tombstones, account isolation and automatic/manual sync |
 | Theme | `src/web/theme/theme.ts`, `styles.css` | Palette tokens and responsive styles |
 
 ## Rendering, data loading and refresh
@@ -32,29 +33,33 @@ The web client in `src/web/` is a React 18 single-page application built with Vi
 
 ## IndexedDB schema
 
-`TallyDatabase` (database name `tally-web`) uses Dexie schema versions 1 to 3. Version 3 defines:
+`TallyDatabase` (database name `tally-web`) uses Dexie schema versions 1 to 4. Version 4 defines:
 
 | Table | Primary key | Indexes |
 | --- | --- | --- |
 | `habits` | `id` | `sortOrder`, `createdAt` |
 | `entries` | `id` | `habitId`, `[habitId+date]`, `date` |
-| `settings` | `id` | Single record with id `"settings"` |
+| `settings` | `id` | Single device-only record with id `"settings"` |
 | `devices` | `id` | Single device profile with id `"device"` |
 | `syncAccount` | `id` | Current account with id `"sync"` |
+| `syncState` | `id` | Account association, revision cursor and reconciled record timestamps |
+| `syncTombstones` | `key` | Pending local deletions (`entity`, `updatedAt`) |
 
-Version 2 lived alongside an early `auth` table; version 3 replaced it with `devices` and `syncAccount`.
+Version 2 lived alongside an early `auth` table; version 3 replaced it with `devices` and `syncAccount`; version 4 added `syncState` and `syncTombstones` for optional account sync. Version 4 leaves existing local data intact.
 
 ### Repository operations
 
 `src/web/services/repository.ts` exposes the mutation surface:
 
-- `createHabit(values)` assigns a random UUID, `createdAt`, reminder configuration and `sortOrder = max + 1`.
-- `updateHabit(habit, values)` updates editable fields while preserving id, creation time, sort order and entries.
-- `deleteHabit(id)` deletes entries and the habit in one read/write transaction.
-- `toggleHabitDate(habit, date, daySwitchHour)` runs in a transaction, re-reads the current habit and entries, computes the toggle and creates or updates the entry. Overlapping clicks serialize instead of creating duplicate day entries.
-- `reorderHabits(ids)` writes sequential `sortOrder` values in one transaction.
-- `ensureInitialSortOrder()` normalizes legacy data where every habit shares the same sort order by sorting on `createdAt`. If only one unique order exists and it is already sequential, it does nothing, avoiding live-query loops.
-- `resetAllData()` clears entries and habits.
+- `createHabit(values)` assigns a random UUID, `createdAt`, `updatedAt`, reminder configuration and `sortOrder = max + 1`.
+- `updateHabit(habit, values)` updates editable fields while preserving id, creation time, sort order and entries, and stamps `updatedAt`.
+- `deleteHabit(id)` deletes entries and the habit in one read/write transaction and records habit + entry tombstones in `syncTombstones`.
+- `toggleHabitDate(habit, date, daySwitchHour)` runs in a transaction, re-reads the current habit and entries, computes the toggle and creates or updates the entry with a fresh `updatedAt`. Overlapping clicks serialize instead of creating duplicate day entries.
+- `reorderHabits(ids)` writes sequential `sortOrder` values in one transaction and stamps changed habits.
+- `ensureInitialSortOrder()` normalizes legacy data where every habit shares the same sort order by sorting on `createdAt`, stamping changed habits. If only one unique order exists and it is already sequential, it does nothing, avoiding live-query loops.
+- `resetAllData()` records tombstones for all habits/entries and clears them. When sync is connected, these deletions propagate on the next sync (the confirmation modal explains this).
+
+`importData()` stamps imported habits and entries with the current time and removes matching local tombstones so the next sync uploads them. Device settings imported from JSON still change only this browser.
 
 ## Habit logic and statistics
 
@@ -109,7 +114,7 @@ Version 2 lived alongside an early `auth` table; version 3 replaced it with `dev
 - **Header:** Tally icon and wordmark, section links (**Why Tally**, **Features**, **Get the app**), a **Docs** link to the published MkDocs site, a version pill (`vX.Y.Z`) linking to the matching GitHub release, GitHub icon and an **Open app** button to `/app`.
 - **Hero:** eyebrow, headline, local-first description, **Start tracking** CTA to `/app`, **Install app** button and trust row (no account required, works offline, open source MIT). The right side renders `HabitDemo`: three toggleable habits (**Read 20 pages**, **Exercise**, **Hydrate**) with `aria-pressed`, a live `x/3 done` count, a seven-day contribution grid whose today column reflects the toggles, a status message and an `x/21 this week` total. State is local React state and resets on reload.
 - **Manifesto:** "Most trackers count streaks. We help you notice the days you show up." with supporting copy and four facts: 0 accounts required, 100% on-device data, 2 clients on one model and 5 matte themes.
-- **Bento features:** five cards with CSS and SVG visuals: contribution grids (15x7 deterministic sample), behavior strength curve, daily and weekly goals, themes and day-boundary example, and local-first data chips covering on-device storage, JSON export/import and optional sync auth.
+- **Bento features:** five cards with CSS and SVG visuals: contribution grids (15x7 deterministic sample), behavior strength curve, daily and weekly goals, themes and day-boundary example, and local-first data chips covering on-device storage, JSON export/import and optional account sync.
 - **Get the app:** installable PWA tile (native install button or installed badge, PWA guide link, fallback hint), native iOS via SideStore tile (slash-wrapped AltSource-compatible source URL, **Copy** button, SideStore setup, AltStore, iloader, source JSON, IPA download and iOS guide links) and an optional LiveContainer card linking to LiveContainer setup and the iOS guide with the app-only/no-widget limitation. The Copy button uses `navigator.clipboard.writeText` with a hidden textarea and `document.execCommand("copy")` fallback, then shows **Copied** for two seconds. Desktop also shows `public/screenshots/ios-home.png` in a phone frame with a local-first badge.
 - **Final CTA and footer:** **Open Tally** and **Read the docs** buttons, section/GitHub/docs links, the shared app version from `__APP_VERSION__`, copyright and an as-is/open-source note.
 - **Install prompt:** `useInstallPrompt()` captures `beforeinstallprompt`, calls `prompt()`, tracks `appinstalled` and standalone display mode via `matchMedia("(display-mode: standalone)")`. When a native prompt is available, the hero **Install app** button opens it; otherwise it scrolls to `#get`. The PWA tile install button shows browser or iOS add-to-home-screen instructions when no native prompt is available.
@@ -145,9 +150,9 @@ Lazy-loaded route. Shows six summary cards (Today, Total Completions, Avg. Compl
 - **Notifications:** enable/disable reminders, request browser permission and show capability limits from `reminderService.ts`.
 - **Data:** JSON export download and JSON import with validation errors; reset confirmation.
 - **About:** version from `__APP_VERSION__`, habit count and total entry count.
-- **Sync:** create or connect a sync account, display the one-time sync code, list sessions, revoke sessions, refresh sessions and disconnect locally or remotely.
+- **Sync:** create or connect a sync account (same-origin `/api`), choose **Sync Now** or let sync run automatically after connect and on online/focus/visibility events, see connected status, last synced time and results, and disconnect locally or remotely. An account mismatch pauses sync and requires explicit **Replace Local Data with Account Data** confirmation; session expiry keeps local data and asks for sign-in again. The section explains that habits and history sync while theme, day boundary, reminders and notification permission stay on the device.
 - **Feedback:** mailto link and App Store link.
-- **Reset All Data:** confirmation modal that clears IndexedDB.
+- **Reset All Data:** confirmation modal that clears IndexedDB (and explains that connected sync also deletes those records from the account on the next sync).
 
 ## Themes
 

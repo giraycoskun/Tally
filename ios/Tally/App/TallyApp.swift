@@ -62,6 +62,7 @@ struct TallyApp: App {
         await NotificationService.shared.syncDeliveredNotifications()
         NotificationService.shared.clearAppIconBadge()
         refreshScheduledReminders()
+        await SyncService.shared.syncIfConnected(context: sharedModelContainer.mainContext)
     }
 
     private func refreshScheduledReminders() {

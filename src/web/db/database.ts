@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { AppSettings, DeviceProfile, Habit, HabitEntry, SyncAccount } from "../models/habit";
+import type { AppSettings, DeviceProfile, Habit, HabitEntry, SyncAccount, SyncStateRecord, SyncTombstone } from "../models/habit";
 import { defaultSettings } from "../models/habit";
 
 export class TallyDatabase extends Dexie {
@@ -8,6 +8,8 @@ export class TallyDatabase extends Dexie {
   settings!: Table<AppSettings, string>;
   devices!: Table<DeviceProfile, string>;
   syncAccount!: Table<SyncAccount, string>;
+  syncState!: Table<SyncStateRecord, string>;
+  syncTombstones!: Table<SyncTombstone, string>;
 
   constructor() {
     super("tally-web");
@@ -28,6 +30,15 @@ export class TallyDatabase extends Dexie {
       settings: "id",
       devices: "id, deviceId",
       syncAccount: "id, username, userId"
+    });
+    this.version(4).stores({
+      habits: "id, sortOrder, createdAt",
+      entries: "id, habitId, [habitId+date], date",
+      settings: "id",
+      devices: "id, deviceId",
+      syncAccount: "id, username, userId",
+      syncState: "id",
+      syncTombstones: "key, entity, updatedAt"
     });
   }
 }

@@ -120,8 +120,10 @@ struct HabitListView: View {
             entry.element.sortOrder == entry.offset
         }
         if !isNormalized {
+            let updatedAt = Date()
             for (index, habit) in sortedByCreatedAt.enumerated() {
                 habit.sortOrder = index
+                habit.updatedAt = updatedAt
             }
             try? modelContext.save()
             WidgetSnapshotPublisher.publish(context: modelContext)
@@ -130,8 +132,10 @@ struct HabitListView: View {
     }
     
     private func persistSortOrder(_ items: [Habit]) {
-        for (index, habit) in items.enumerated() {
+        let updatedAt = Date()
+        for (index, habit) in items.enumerated() where habit.sortOrder != index {
             habit.sortOrder = index
+            habit.updatedAt = updatedAt
         }
         try? modelContext.save()
         WidgetSnapshotPublisher.publish(context: modelContext)

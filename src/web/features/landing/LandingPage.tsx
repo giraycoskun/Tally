@@ -557,7 +557,7 @@ export function LandingPage() {
                 <h3>Your data stays on your device.</h3>
                 <p>
                   Habits live in IndexedDB on the web and SwiftData on iOS. Export or import JSON anytime,
-                  and use the optional self-hosted server for account auth only.
+                  and optionally sync habits and history through your own self-hosted server.
                 </p>
                 <div className="bento-chips">
                   <span>
@@ -567,7 +567,7 @@ export function LandingPage() {
                     <Download size={14} aria-hidden="true" /> JSON export &amp; import
                   </span>
                   <span>
-                    <Server size={14} aria-hidden="true" /> Optional sync auth
+                    <Server size={14} aria-hidden="true" /> Optional account sync
                   </span>
                 </div>
               </article>

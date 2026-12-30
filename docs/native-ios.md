@@ -1,6 +1,6 @@
 # Native iOS
 
-The native client lives in `ios/` and is a SwiftUI app for iOS 17+ backed by SwiftData. It shares the habit model, behavioral rules, themes and JSON export format with the web PWA, and stores all data locally on device.
+The native client lives in `ios/` and is a SwiftUI app for iOS 17+ backed by SwiftData. It shares the habit model, behavioral rules, themes, JSON export format and optional account sync protocol with the web PWA. Local data stays on device until the user connects a sync account in Settings.
 
 ![Tally iOS home screen](assets/ios-home.png)
 
@@ -22,6 +22,9 @@ The native client lives in `ios/` and is a SwiftUI app for iOS 17+ backed by Swi
 | `ios/Tally/Core/NotificationService.swift` | Local notification planning, scheduling, cancellation, foreground delivery, tap routing and message copy |
 | `ios/Tally/Core/NotificationInbox.swift` | Codable notification history, delivery deduplication, unread state and local persistence |
 | `ios/Tally/Core/ExportService.swift` | JSON export/import, validation, merge and temp file management |
+| `ios/Tally/Core/SyncModels.swift` | Codable sync DTOs, ISO date coding, server URL normalization and ID normalization |
+| `ios/Tally/Core/SyncStateStore.swift` | Keychain account store, device identity, local sync snapshot/cursor and tombstones |
+| `ios/Tally/Core/SyncService.swift` | Keychain session lifecycle, `POST /api/sync` replication, conflict guards, account mismatch and replacement |
 | `ios/Tally/Core/WidgetSnapshotPublisher.swift` | Projects SwiftData into the shared snapshot, replays queued widget toggles and reloads widget timelines |
 | `ios/Tally/Core/AppVersion.swift` | Reads marketing version and build number from the bundle |
 | `ios/Tally/Design/AppTheme.swift` | `ThemeManager` and `AppTheme` helpers over `ThemeColor` |
@@ -29,7 +32,7 @@ The native client lives in `ios/` and is a SwiftUI app for iOS 17+ backed by Swi
 | `ios/Tally/Features/Habits/` | `HabitListView`, `AddHabitView`, `EditHabitView`, `HabitDetailView` |
 | `ios/Tally/Features/Statistics/StatisticsView.swift` | Overview cards, weekly chart, rankings and overall activity |
 | `ios/Tally/Features/Notifications/NotificationsView.swift` | Notification history inbox, permission guidance, unread rows and empty state |
-| `ios/Tally/Features/Settings/SettingsView.swift` | Theme, day boundary, reminders, notification history link, export/import, about, feedback and reset |
+| `ios/Tally/Features/Settings/SettingsView.swift` | Theme, day boundary, reminders, notification history link, Sync account section/forms, export/import, about, feedback and reset |
 | `ios/Tally/Resources/` | Asset catalog and Info.plist |
 | `ios/TallyWidgets/` | WidgetKit extension target: bundle, timeline provider, toggle AppIntent, snapshot preview and Today widget views |
 | `ios/TallyTests/`, `ios/TallyUITests/` | Swift Testing unit tests and XCUITest UI tests |
@@ -41,7 +44,7 @@ There are no third-party Swift packages. The app target uses bundle id `giraycos
 ## App lifecycle and state
 
 - `TallyApp` creates a SwiftData `ModelContainer` for `Habit` and `HabitEntry`. When launched with `--uitesting`, it uses an in-memory store so UI tests start clean.
-- `TallyApp` configures `NotificationService.shared` with the SwiftData main context, registers the habit reminder category and sets the service as the `UNUserNotificationCenter` delegate before the scene is created. On launch and whenever the scene becomes active, it syncs delivered notifications into `NotificationInbox`, clears only the app icon badge (delivered notifications stay in Notification Center), reconciles queued widget toggles into SwiftData (or publishes the widget snapshot when none are queued), then calls `NotificationService.shared.scheduleSmartReminders(for:)` on all fetched habits.
+- `TallyApp` configures `NotificationService.shared` with the SwiftData main context, registers the habit reminder category and sets the service as the `UNUserNotificationCenter` delegate before the scene is created. On launch and whenever the scene becomes active, it syncs delivered notifications into `NotificationInbox`, clears only the app icon badge (delivered notifications stay in Notification Center), reconciles queued widget toggles into SwiftData (or publishes the widget snapshot when none are queued), calls `NotificationService.shared.scheduleSmartReminders(for:)` on all fetched habits, then calls `SyncService.shared.syncIfConnected(context:)` so a connected account pulls/pushes in the background. Unconnected installs make no network request.
 - `MainTabView` hosts four tabs (`Habits`, `Statistics`, `Notifications`, `Settings`), applies tab bar colors from the active theme, shows the inbox unread count as a tab badge, schedules a timer for the next day boundary, and re-renders tabs by changing a refresh id when the scene becomes active, the theme changes or the day boundary changes. `AppRouter.shared` owns the selected tab and the Habits navigation path so notification taps can open a habit directly. Its `.task` reconciles pending widget toggles before seeding sample data and publishing the snapshot. Theme and day-boundary changes republish the widget snapshot; the boundary timer also publishes when it fires.
 - Debug builds seed deterministic sample habits once on launch (`seededSampleData_v1` in `UserDefaults`) unless `--uitesting` is passed or habits already exist, then publish the widget snapshot. Release builds skip seeding.
 
@@ -49,7 +52,7 @@ There are no third-party Swift packages. The app target uses bundle id `giraycos
 
 `Habit` and `HabitEntry` mirror the web model described in [Data model](data-model.md):
 
-- `Habit` stores name, icon, color hex, creation date, frequency, targets, `sortOrder`, reminder configuration and a cascade-delete relationship to entries.
+- `Habit` stores name, icon, color hex, creation date, optional `updatedAt` sync timestamp, frequency, targets, `sortOrder`, reminder configuration and a cascade-delete relationship to entries. `HabitEntry` also stores optional `updatedAt`. Syncable mutations stamp these timestamps; legacy objects without a value fall back to `createdAt`/`date`.
 - `Habit` computed properties implement current/longest streak, completion rate, weekly progress, weekly goal state, total completions, day counts, progress and effective-day completion checks.
 - `Habit.makeDayIndex()` builds a day lookup and completed-day set in one pass for contribution grids, recent activity and statistics.
 - `toggleCompletion(for:context:)` mutates the matching day's entry or creates one. `completeOnce(for:context:)` applies one non-toggling completion step for notification actions: daily multi-count habits advance one count up to their target, weekly habits record today once, and an already-completed habit is a no-op. Views call `modelContext.save()` after modifications so SwiftData persists immediately.
@@ -98,9 +101,24 @@ Reminders on the web cannot match durable background scheduling. The shared habi
 - **Sort order compatibility:** `ExportableHabit` records `hasExplicitSortOrder` separately from the decoded `sortOrder` default of `0`. Missing sort order appends imported habits; explicit values (including 0) are applied to new and existing habits.
 - **Preferences and history:** exports include `settings` (`selectedTheme`, `daySwitchHour`, `notificationsEnabled`) and `notificationHistory` copied from `UserDefaults` / `NotificationInbox`. Imports restore present settings and merge history into `NotificationInbox`, preserving existing read state and deduplicating records. Legacy exports omit both fields and leave the receiving device untouched.
 - **Validation:** rejects invalid root/export dates, more than 1,000 habits, more than 50,000 entries per habit, malformed ids, names/icons, colors, invalid booleans/integers, non-positive weekly targets or periodic intervals, invalid reminder types, more than 64 reminder times, invalid dates and invalid identifier bounds. Periodic reminders with reminders enabled require valid start and end times. Settings must use a known theme and `daySwitchHour` 0–6; notification history is capped at 100 records with bounded strings, valid UUIDs and dates.
-- **Merge:** `applyImport(_:to:context:defaults:inbox:)` matches existing habits by UUID, updates matching fields and entries, inserts new habits and entries, saves the context, applies settings and merges notification history, and returns the combined habit list (existing plus inserted). `SettingsView` republishes the widget snapshot and calls `restoreRemindersAfterImport`, which requests notification permission when restored reminders need it and authorization is still undetermined, then schedules reminders.
+- **Merge:** `applyImport(_:to:context:defaults:inbox:)` matches existing habits by UUID, updates matching fields and entries, stamps imported habits/entries with the current `updatedAt`, inserts new habits and entries, clears matching local sync tombstones, saves the context, applies settings and merges notification history, and returns the combined habit list (existing plus inserted). `SettingsView` republishes the widget snapshot and calls `restoreRemindersAfterImport`, which requests notification permission when restored reminders need it and authorization is still undetermined, then schedules reminders. Imported settings stay device-local and are not synced.
 - **Export preparation:** Settings reconciles queued widget toggles with `WidgetSnapshotPublisher.reconcilePendingToggles` before reading habits, so recent widget taps are included in the file.
 - **Files:** exports are written to the temporary directory as `tally-export-YYYY-MM-DD.json` and shared with `UIActivityViewController`. `removeExportFile` and `removeAllExportFiles` only delete files with the `tally-export-` prefix and `.json` extension.
+
+## Account sync and restore
+
+Sync is optional and only runs after the user connects an account from Settings. Ordinary local use, JSON export/import and offline tracking work without signing in.
+
+- **Connection:** Settings → Sync offers **Create Sync Account** and **Sign In to Sync Account** (or **Connect Existing Account** on the web). The iOS sheet asks for the server base URL, username and, when signing in, the sync code. Creating an account displays the one-time sync code in an alert with a Copy button. The server URL is persisted for convenience; production servers should use HTTPS, while `http://127.0.0.1` is allowed for local simulator testing via `NSAllowsLocalNetworking`.
+- **Storage:** `SyncService` stores the account and session token in the iOS Keychain (`KeychainSyncAccountStore`) and records an install marker in `UserDefaults`. On a fresh reinstall the marker is absent, so the app ignores/deletes any stale Keychain item and requires signing in again; after sign-in the same account restores data from the server.
+- **Local sync state:** `SyncStateStore` writes `Library/Application Support/Tally/sync-state.json` with the account `userId`, server cursor, reconciled timestamp snapshots for habits/entries and pending tombstones. Deleting a habit records tombstones for it and its entries; Reset All Data records tombstones for all records. iOS truncates sync timestamps to milliseconds so repeated syncs against the server's ISO precision are stable.
+- **Replication:** `SyncService.syncNow(context:)` builds a delta of records whose `updatedAt` differs from the last reconciled snapshot plus tombstones, calls `POST /api/sync`, then applies returned changes in one SwiftData save. Local edits newer than a server record are preserved and pushed next time; server tombstones delete local records and cascade entries; live records beating a local tombstone remove the tombstone. `WidgetSnapshotPublisher.publish` and reminder scheduling run after sync. Append-only notification history stays device-local.
+- **First connection / conflicts / offline:** first sync merges local data with any existing server data instead of clearing either side. Conflicts resolve on the server by latest `updatedAt` with device-id tie-break; losing pushes return the winning record. Offline failures keep all local data/tombstones for retry.
+- **Account isolation:** if local sync state belongs to a different `userId` than the signed-in account, sync pauses with `requiresAccountReplacement`. Choosing **Replace Local Data with Account Data** is explicit and destructive only to local habits/entries; device settings and permissions remain. Account data on the server is not touched before confirmation.
+- **Disconnect:** Settings → Sync → **Disconnect This Device** revokes the session when the server is reachable; a `401` is treated as already disconnected. If the server is unreachable, the app offers **Disconnect Locally** instead. Local habit data stays on device either way.
+- **Device-only state:** theme, day boundary, reminders toggle, notification permission, delivered notifications/inbox, widget placement, account/session and sync cursor/tombstones are never uploaded. Habit reminder configuration travels with the habit, so restored devices reschedule reminders if notifications are permitted. Permission requests remain device-managed; enabling reminders or importing habits can ask the user on the new device.
+- **Fresh reinstall restore:** uninstall removes the app's SwiftData store and the install marker. Reinstall, open Settings → Sync → **Sign In to Sync Account**, enter the server URL, username and sync code, then open Habits. All synced habits and completion history are pulled; JSON export/import remains available as a separate backup path.
+- **Reset while connected:** the confirmation message explains that synced habits/history are also deleted from the account on the next sync.
 
 ## Screens and user flows
 
@@ -150,10 +168,11 @@ Reminders on the web cannot match durable background scheduling. The shared habi
 - Theme color picker with five palettes.
 - Day Starts At picker (midnight through 6 AM).
 - Enable Reminders toggle with permission request and scheduling/cancellation, plus Notification History button with unread count.
+- Sync section: connected status, username, server URL, last synced time, status/result message, Sync Now button, account replacement prompt when needed, error message, Disconnect This Device (with local fallback), or Create/Sign In account buttons when disconnected; explains what is synced vs device-only.
 - Export as JSON share sheet and Import from JSON file picker with confirmation, validation errors and post-import reminder rescheduling.
 - About: app version (`AppVersion.version`), habit count and total entries.
 - Feedback mailto and App Store links.
-- Reset All Data alert that deletes habits, saves, cancels reminders, clears notification history and removes temporary export files.
+- Reset All Data alert that records sync tombstones, deletes habits, saves, cancels reminders, clears notification history and removes temporary export files. The alert explains when connected sync will propagate the deletion.
 
 ## Themes
 
@@ -205,8 +224,9 @@ The release workflow validates that the tag matches `ios-v<major>.<minor>.<patch
 | Themes and day boundary | Yes | Yes |
 | JSON export/import | Yes | Yes, with share sheet and file picker |
 | Reminder delivery | Permission and stored settings; no durable scheduling | Local notifications with single or periodic schedules, foreground banners, Mark Done quick action, tap-to-open routing and in-app history |
-| Sync account UI | Yes (auth only) | No; local-only app |
-| Offline behavior | Service worker app shell and IndexedDB | Fully offline SwiftData app |
+| Optional account sync | Yes (create/sign in, Sync Now, auto sync, sessions, mismatch guard) | Yes (create/sign in, Sync Now, foreground sync, Keychain session, mismatch guard) |
+| Sync account UI | Yes | Yes |
+| Offline behavior | Service worker app shell and IndexedDB; offline edits sync later | Offline SwiftData app; offline edits sync later |
 | Landing page | `/` with interactive demo, manifesto, bento features, PWA/SideStore/AltStore/iloader install options and an optional LiveContainer card | Not applicable |
 | Home Screen widget | Not applicable | `Tally Today` small/medium with tap-to-complete buttons, shared App Group snapshot and queued toggle replay |
 | Siri/App Intents discovery, Lock Screen widgets, APNs | Not applicable | Not included (the widget toggle intent is private to the widget) |

@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type { DatabaseHandle } from "./db/sqlite.js";
 import { registerAuthRoutes } from "./auth/routes.js";
+import { registerSyncRoutes } from "./sync/routes.js";
 
 export interface RegistrationLimits {
   maxPerWindow: number;
@@ -42,6 +43,7 @@ export function buildServer(options: BuildServerOptions): FastifyInstance {
     allowRegistration: options.allowRegistration ?? true,
     registrationLimits: options.registrationLimits
   });
+  void registerSyncRoutes(app, { database: options.database });
 
   return app;
 }

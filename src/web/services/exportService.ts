@@ -248,7 +248,8 @@ export function validateExportData(value: unknown): ValidatedExportData {
 
 export async function importData(data: unknown) {
   const validated = validateExportData(data);
-  await db.transaction("rw", db.habits, db.entries, db.settings, async () => {
+  await db.transaction("rw", db.habits, db.entries, db.settings, db.syncTombstones, async () => {
+    const importedAt = new Date().toISOString();
     const existingEntries = await db.entries.toArray();
     const entriesById = new Map(existingEntries.map((entry) => [normalizeId(entry.id), entry]));
     const existingHabits = await db.habits.toArray();
@@ -263,15 +264,17 @@ export async function importData(data: unknown) {
         id: storedHabitId,
         sortOrder: habit.sortOrder ?? (await db.habits.count())
       };
-      const storedHabit = { ...existingHabit, ...normalizedHabit };
+      const storedHabit = { ...existingHabit, ...normalizedHabit, updatedAt: importedAt };
       await db.habits.put(storedHabit);
       habitsById.set(normalizeId(storedHabitId), storedHabit);
+      await db.syncTombstones.delete(`habit:${normalizeId(storedHabitId)}`);
       for (const entry of entries) {
         const existingEntry = entriesById.get(normalizeId(entry.id));
         const storedEntryId = existingEntry?.id ?? normalizeId(entry.id);
-        const storedEntry = { ...existingEntry, ...entry, id: storedEntryId, habitId: storedHabitId };
+        const storedEntry = { ...existingEntry, ...entry, id: storedEntryId, habitId: storedHabitId, updatedAt: importedAt };
         await db.entries.put(storedEntry);
         entriesById.set(normalizeId(storedEntryId), storedEntry);
+        await db.syncTombstones.delete(`entry:${normalizeId(storedEntryId)}`);
       }
     }
 

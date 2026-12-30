@@ -1,6 +1,6 @@
 # Deployment and releases
 
-This page covers publishing the documentation site, self-hosting the PWA and sync auth server, and cutting shared-version releases for web/server and iOS.
+This page covers publishing the documentation site, self-hosting the PWA and sync server, and cutting shared-version releases for web/server and iOS.
 
 ## Documentation on GitHub Pages
 
@@ -51,7 +51,7 @@ The PWA build outputs `dist/web` (including `manifest.webmanifest`, `sw.js` and 
 
 ## Self-hosting the sync server and PWA
 
-The Fastify server is API-only and does not serve the PWA or docs. The PWA expects `/api` on the same origin (Vite proxies it in development). A typical production setup puts the built PWA and API behind one HTTPS reverse proxy.
+The Fastify server is API-only and does not serve the PWA or docs. It provides account authentication and account-scoped habit sync. The PWA expects `/api` on the same origin (Vite proxies it in development); the iOS app connects to the server URL entered in Settings and should use HTTPS in production. A typical production setup puts the built PWA and API behind one HTTPS reverse proxy.
 
 ### Build
 

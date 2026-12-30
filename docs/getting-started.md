@@ -67,6 +67,18 @@ npm run server:migrate
 
 `runMigrations` reads migrations from `resolve(process.cwd(), "src/server/migrations")`, so start the server from the repository root or include `src/server/migrations` next to the bundle in your deployment.
 
+## Optional account sync setup and restore
+
+Local use, offline tracking and JSON export/import work without an account. To sync between clients:
+
+1. Start the self-hosted server (`npm run dev:server`, or `node dist/server/index.js`) with a SQLite `DATABASE_PATH` you control. For production, serve the PWA and `/api` on one HTTPS origin and enter that HTTPS URL in the iOS app.
+2. On the first client, open **Settings → Sync → Create Sync Account** (PWA or iOS). On iOS enter the server URL first (locally `http://127.0.0.1:3000` works on the simulator). Save the one-time sync code shown after creation; it cannot be viewed again.
+3. On another client, open **Settings → Sync → Connect Existing Account** (PWA) or **Sign In to Sync Account** (iOS) and enter the username and sync code. First sync merges any existing local data with the account's server data instead of clearing either side.
+4. **Restore after deleting and reinstalling iOS:** reinstall the app, open Settings → Sync → **Sign In to Sync Account**, enter the server URL, username and sync code. The first sync pulls all synced habits and completion history. Theme, day boundary, reminder preferences/permissions, notification history and widget placement are device-local and start from that device's defaults; reminders can be enabled on the new device as needed. JSON export/import remains available as a separate backup.
+5. **Offline and conflicts:** edits made offline remain local and upload on the next successful sync. The server resolves concurrent edits per habit/entry by the later `updatedAt` (device id breaks exact timestamp ties) and propagates deletions as tombstones. If local data belongs to a different sync account, sync pauses until you explicitly choose **Replace Local Data with Account Data**. Disconnecting revokes the session when reachable and keeps local habits on the device.
+
+See [Sync server](sync-server.md) for the full wire protocol, merge rules and data boundary table.
+
 ## Native iOS development
 
 ```bash

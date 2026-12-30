@@ -17,7 +17,7 @@ ios/
   Shared/                   Theme palette, hex color parser, App Group resolver and widget snapshot model
   Tally/                    SwiftUI app target
     App/                    App entry point, tab navigation and router
-    Core/                   Models, date service, reminders, notification inbox, export, app version, widget snapshot publisher
+    Core/                   Models, date service, reminders, notification inbox, export, sync client/state/keychain, app version, widget snapshot publisher
     Design/                 AppTheme wrapper and contribution grid
     Features/               Habits, statistics, notifications and settings screens
     Resources/              Assets.xcassets and Info.plist
@@ -99,9 +99,27 @@ open Tally.xcodeproj
 - **Export/import.** `ExportService.shared` encodes and decodes JSON compatible
   with the web app's export structure, including preferences and the
   notification inbox history, and reconciles pending widget toggles before
-  exporting. Import merges habits, history and preferences and republishes the
-  widget snapshot; notification permission and widget placement remain
-  device-managed.
+  exporting. Import merges habits, history and preferences, stamps imported
+  records for sync, clears matching local tombstones and republishes the widget
+  snapshot; notification permission and widget placement remain device-managed.
+- **Optional account sync.** Settings → Sync can create an account or sign in to
+  an existing one against a self-hosted Tally server (server URL, username and
+  one-time sync code). `SyncService` sends habit/entry records and deletion
+  tombstones to `POST /api/sync`, applies merged changes with revision cursors
+  and last-writer-wins conflict handling, and keeps local data untouched when
+  offline or when a session expires. `SyncStateStore` stores the cursor,
+  reconciled record timestamps and tombstones in
+  `Library/Application Support/Tally/sync-state.json`; the account and session
+  token are stored in the iOS Keychain with a `UserDefaults` install marker so
+  a fresh reinstall requires signing in again. A local sync state belonging to
+  another account pauses sync and requires explicit **Replace Local Data with
+  Account Data** confirmation. Habit reminder configuration travels with
+  habits, but theme, day boundary, reminders toggle, notification permission,
+  notification inbox and widget placement stay device-local. Reinstalling and
+  signing in with the same username and sync code restores synced habits and
+  completion history from the server. Server testing over
+  `http://127.0.0.1:3000` is allowed by `NSAllowsLocalNetworking`; use HTTPS in
+  production.
 - **Theme.** `ThemeColor` (in `Shared/`) and `AppTheme` provide the five matte
   palettes, stored under the `selectedTheme` app storage key. The widget reads
   the selected theme from the snapshot.
@@ -285,8 +303,12 @@ tag.
 
 ## Limitations
 
-- **Local-only data.** The iOS app does not sync with the Tally server yet; data
-  stays in SwiftData on the device. Use JSON export/import to move data.
+- **Sync is optional and account-scoped.** Without connecting in Settings, data
+  stays only in SwiftData on the device and JSON export/import remains
+  available. Synced data is not end-to-end encrypted; conflicts resolve by
+  client `updatedAt` with a device-id tie-break. Theme, day boundary, reminder
+  preferences/permissions, notification history and widget placement do not
+  sync between devices.
 - **Reminders need permission.** Notifications require user authorization, and
   scheduling is managed by iOS (Focus modes and notification settings can affect
   delivery). Local notifications do not wake the app when delivered, so history

@@ -2,6 +2,7 @@ import { BarChart3, CheckCircle2, Settings } from "lucide-react";
 import { Navigate, NavLink, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { lazy, Suspense, useEffect } from "react";
 import { useTallyData } from "../hooks/useLiveData";
+import { useSync } from "../hooks/useSync";
 import { themes } from "../theme/theme";
 import { LandingPage } from "../features/landing/LandingPage";
 import { HomeView } from "../features/habits/HomeView";
@@ -21,6 +22,7 @@ function LegacyHabitRedirect() {
 
 export function App() {
   const { habits, settings, syncAccount, loading, refresh } = useTallyData();
+  const sync = useSync(syncAccount);
   const location = useLocation();
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export function App() {
           <Route path="/app" element={<HomeView habits={habits} settings={settings} refresh={refresh} />} />
           <Route path="/app/habits/:id" element={<HabitDetailView habits={habits} settings={settings} refresh={refresh} />} />
           <Route path="/app/stats" element={<StatisticsView habits={habits} settings={settings} />} />
-          <Route path="/app/settings" element={<SettingsView habits={habits} settings={settings} syncAccount={syncAccount} refresh={refresh} />} />
+          <Route path="/app/settings" element={<SettingsView habits={habits} settings={settings} syncAccount={syncAccount} sync={sync} refresh={refresh} />} />
           <Route path="/habits/:id" element={<LegacyHabitRedirect />} />
           <Route path="/stats" element={<Navigate replace to="/app/stats" />} />
           <Route path="/settings" element={<Navigate replace to="/app/settings" />} />
