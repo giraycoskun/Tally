@@ -248,7 +248,7 @@ jobs:
             echo
             echo "AltStore (with AltServer) and iloader can also load \`Tally.ipa\`; keep **Tally Widgets** enabled when signing."
             echo
-            echo "After installing, add the **Tally Today** widget (small or medium) from the Home Screen widget gallery."
+            echo "After installing, add the **Tally Today** widget (small, medium or large; choose Today Section or Square Grid in Edit Widget) from the Home Screen widget gallery."
             echo
             echo "**Optional LiveContainer path (app-only):** LiveContainer guest apps cannot use app extensions or widgets and guest App Group entitlements are not applied, so **Tally Today is unavailable**. Install LiveContainer from https://livecontainer.github.io/docs/installation and import \`Tally.ipa\` as a guest app. This path has not been device-tested with Tally."
             echo

@@ -7,6 +7,33 @@ iOS app keeps additional platform notes in [`ios/CHANGELOG.md`](ios/CHANGELOG.md
 The project follows semantic versioning. Web/server releases use tags named
 `vX.Y.Z`; native iOS releases use `ios-vX.Y.Z` from the same shared version.
 
+## [1.4.2] - 2026-12-31
+
+### Added
+
+- Optional account sync across the web/PWA, Fastify sync server and native iOS
+  app: account-scoped habit and entry replication with revisions,
+  last-writer-wins conflict resolution, tombstones, offline retry, Keychain
+  session storage and Settings sign-in/create flows. Signing in restores synced
+  habits after a reinstall; local-only use remains the default.
+- Native iOS **Tally Today** widget **Layout** option for **Today Section** and
+  **Square Grid** across small, medium and large sizes. Today Section uses a
+  partial gradient progress ring and a matching **This week** section containing
+  only weekly habits with weekly progress; Square Grid shows a seven-week
+  activity heatmap. Existing tap-to-complete controls work in every layout.
+- Native iOS reminder **Mark Done** notification action completes one step in
+  place without undoing an already-completed habit or opening the app.
+- JSON backup/restore now includes settings and iOS notification history,
+  reconciles pending widget toggles before export and requests notification
+  permission after import when reminders need it.
+
+### Changed
+
+- The iOS widget snapshot now stores seven weeks of daily counts, with legacy
+  seven-day snapshot expansion, to back the Square Grid layout.
+- iOS sideload installation guidance now leads with SideStore and documents
+  AltStore, iloader and the optional app-only LiveContainer path.
+
 ## [1.4.1] - 2026-12-27
 
 ### Added

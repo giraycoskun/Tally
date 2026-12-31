@@ -4,6 +4,16 @@ All notable changes to the native Tally iOS app are recorded here. The iOS app
 shares its semantic version number with the web/PWA app and publishes releases
 from tags named `ios-v<major>.<minor>.<patch>`.
 
+## [1.4.2] - 2026-12-31
+### Added
+- Tally Today widget Layout option (Today Section or Square Grid) in small, medium and large sizes, a partial gradient progress ring, a This week section containing only weekly habits with weekly progress, and a seven-week Square Grid activity heatmap. Existing tap-to-complete actions work in every layout.
+- Optional account sync in Settings: create or connect an account, replicate habits and entries with conflict resolution and tombstones, store sessions in Keychain, and restore synced data after reinstall.
+- Mark Done action on habit reminders completes one step using the existing day-boundary rules, advances multi-count habits once, never undoes completion and republishes the widget snapshot.
+- JSON export/import restores settings and notification history, includes pending widget toggles and requests notification permission after import when restored reminders need it.
+### Changed
+- Widget snapshots store seven weeks of daily counts with legacy seven-day snapshot expansion.
+- Sideload installation guidance now leads with SideStore and documents AltStore, iloader and the optional app-only LiveContainer path.
+
 ## [1.4.1] - 2026-12-27
 ### Added
 - Tally Today Home Screen widget in small and medium sizes with tap-to-complete controls: the small action pill completes the next unfinished habit (advancing multi-count habits one step at a time and showing "All done today" when complete), and medium checkmarks toggle completion for today including undo. Widget taps update the shared App Group snapshot immediately and queue pending toggles that Tally replays into SwiftData on launch or foreground.

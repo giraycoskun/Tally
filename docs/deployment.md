@@ -151,19 +151,19 @@ Pre-merge iOS releases remain under their original `v*` tags in AltSource versio
 Publishing a GitHub release for `vX.Y.Z` sends a `release` event to the repository's configured deployment webhook, which rebuilds and deploys the PWA. The tag must point to the release commit on `main`, and `CHANGELOG.md` must contain a matching `## [X.Y.Z]` section:
 
 ```bash
-python3 ios/scripts/extract-changelog.py 1.4.1 CHANGELOG.md > /tmp/tally-changelog.md
-git tag v1.4.1
-git push origin v1.4.1
-gh release create v1.4.1 --verify-tag --title "Tally v1.4.1" --notes-file /tmp/tally-changelog.md --latest
+python3 ios/scripts/extract-changelog.py 1.4.2 CHANGELOG.md > /tmp/tally-changelog.md
+git tag v1.4.2
+git push origin v1.4.2
+gh release create v1.4.2 --verify-tag --title "Tally v1.4.2" --notes-file /tmp/tally-changelog.md --latest
 ```
 
 ### iOS release workflow
 
-Trigger by pushing an annotated/lightweight tag such as `ios-v1.4.1`, or run the **iOS release** workflow manually with an existing tag input:
+Trigger by pushing an annotated/lightweight tag such as `ios-v1.4.2`, or run the **iOS release** workflow manually with an existing tag input:
 
 ```bash
-git tag ios-v1.4.1
-git push origin ios-v1.4.1
+git tag ios-v1.4.2
+git push origin ios-v1.4.2
 ```
 
 The workflow runs only in `giraycoskun/Tally` and performs:

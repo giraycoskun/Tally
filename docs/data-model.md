@@ -137,7 +137,7 @@ Both clients export an `ExportData` object:
 ```json
 {
   "exportedAt": "2026-12-21T09:00:00.000Z",
-  "appVersion": "1.4.1",
+  "appVersion": "1.4.2",
   "settings": {
     "selectedTheme": "Teal",
     "daySwitchHour": 3,
