@@ -26,6 +26,14 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/giraycoskun/Tally/releases/download/ios-v1.4.2/Tally.ipa",
+          "size": 4773608,
+          "version": "1.4.2",
+          "date": "2026-12-31T10:13:55Z",
+          "localizedDescription": "Tally Today widget Layout option (Today Section or Square Grid) in small, medium and large sizes, a partial gradient progress ring, a This week section containing only weekly habits with weekly progress, and a seven-week Square Grid activity heatmap. Existing tap-to-complete actions work in every layout.\nOptional account sync in Settings: create or connect an account, replicate habits and entries with conflict resolution and tombstones, store sessions in Keychain, and restore synced data after reinstall.\nMark Done action on habit reminders completes one step using the existing day-boundary rules, advances multi-count habits once, never undoes completion and republishes the widget snapshot.\nJSON export/import restores settings and notification history, includes pending widget toggles and requests notification permission after import when restored reminders need it.\nWidget snapshots store seven weeks of daily counts with legacy seven-day snapshot expansion.\nSideload installation guidance now leads with SideStore and documents AltStore, iloader and the optional app-only LiveContainer path.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/giraycoskun/Tally/releases/download/ios-v1.4.1/Tally.ipa",
           "size": 4592500,
           "version": "1.4.1",
