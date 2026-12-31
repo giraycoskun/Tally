@@ -44,7 +44,8 @@ struct TallyWidgetPendingToggle: Codable, Equatable, Identifiable {
 
 struct TallyWidgetSnapshot: Codable, Equatable {
     static let currentVersion = 1
-    static let historyLength = 7
+    static let historyLength = 49
+    static let weekStripLength = 7
 
     let version: Int
     let generatedAt: Date
@@ -63,6 +64,9 @@ struct TallyWidgetWeekDay: Equatable, Identifiable {
     let completed: Int
     let total: Int
     let isToday: Bool
+    var isFuture: Bool = false
+    var weeklyCompleted: Int = 0
+    var weeklyTotal: Int = 0
 
     var id: String { key }
 
@@ -91,6 +95,12 @@ struct TallyWidgetHabitData: Equatable, Identifiable {
     let isGoalMet: Bool
     let dailyProgress: Double
     let detailText: String
+
+    /// Progress toward a weekly habit's target in the current effective week.
+    var weeklyProgress: Double {
+        guard frequency == .weekly else { return 0 }
+        return min(Double(max(weekCount, 0)) / Double(max(weeklyTarget, 1)), 1)
+    }
 }
 
 struct TallyWidgetData: Equatable {
@@ -101,11 +111,56 @@ struct TallyWidgetData: Equatable {
     let totalHabits: Int
     let completedHabits: Int
     let weekDays: [TallyWidgetWeekDay]
+    /// Last seven days using only weekly habits, for the This week section strip.
+    let weeklyWeekDays: [TallyWidgetWeekDay]
+    /// Seven week columns (oldest to newest), each with Sunday through Saturday rows.
+    let activityWeeks: [[TallyWidgetWeekDay]]
     let habits: [TallyWidgetHabitData]
 
     /// First habit still waiting to be completed today, in the habit's sort order.
     var nextIncompleteHabit: TallyWidgetHabitData? {
         habits.first(where: { !$0.isCompletedToday })
+    }
+
+    /// Overall completion for the Today section ring.
+    var todayProgress: Double {
+        guard totalHabits > 0 else { return 0 }
+        return min(Double(completedHabits) / Double(totalHabits), 1)
+    }
+
+    var dailyHabits: [TallyWidgetHabitData] {
+        habits.filter { $0.frequency == .daily }
+    }
+
+    var weeklyHabits: [TallyWidgetHabitData] {
+        habits.filter { $0.frequency == .weekly }
+    }
+
+    var hasWeeklyGoals: Bool {
+        !weeklyHabits.isEmpty
+    }
+
+    /// Weekly completions counted toward weekly goals in the current effective week.
+    var weeklyCompletedUnits: Int {
+        weeklyHabits.reduce(0) { total, habit in
+            total + min(max(habit.weekCount, 0), habit.weeklyTarget)
+        }
+    }
+
+    var weeklyTargetUnits: Int {
+        weeklyHabits.reduce(0) { total, habit in
+            total + habit.weeklyTarget
+        }
+    }
+
+    /// Aggregate progress toward all weekly goals for the This week section ring.
+    var weeklyProgress: Double {
+        guard weeklyTargetUnits > 0 else { return 0 }
+        return min(Double(weeklyCompletedUnits) / Double(weeklyTargetUnits), 1)
+    }
+
+    var weeklyGoalsMet: Int {
+        weeklyHabits.filter(\.isGoalMet).count
     }
 }
 
@@ -129,8 +184,8 @@ enum TallyWidgetDayKey {
 
 extension TallyWidgetSnapshot {
     /// Applies Tally's toggle semantics to one habit for the display day, shifts a stale
-    /// 7-day window to the current day when needed, and queues the same operation for the
-    /// app to replay into SwiftData. Returns nil when the habit is not in the snapshot.
+    /// seven-week window to the current day when needed, and queues the same operation for
+    /// the app to replay into SwiftData. Returns nil when the habit is not in the snapshot.
     func toggling(
         habitID: UUID,
         at now: Date,
@@ -145,7 +200,7 @@ extension TallyWidgetSnapshot {
 
         let windowKeys: [String]
         var updatedHabits = habits
-        if windowDayKeys.last == displayKey {
+        if windowDayKeys.last == displayKey, windowDayKeys.count == Self.historyLength {
             windowKeys = windowDayKeys
         } else {
             let newKeys = (0..<Self.historyLength).compactMap { index -> String? in
@@ -311,19 +366,43 @@ extension TallyWidgetSnapshot {
             )
         }
 
-        let weekDays = (0..<Self.historyLength).map { index -> TallyWidgetWeekDay in
-            let daysBack = Self.historyLength - 1 - index
+        let weeklyHabits = habits.filter { $0.frequency == .weekly }
+        let weekDays = (0..<Self.weekStripLength).map { index -> TallyWidgetWeekDay in
+            let daysBack = Self.weekStripLength - 1 - index
             let day = calendar.date(byAdding: .day, value: -daysBack, to: displayDate) ?? displayDate
             let key = TallyWidgetDayKey.key(for: day, calendar: calendar)
             let completed = habits.filter { isComplete($0, on: key) }.count
+            let weeklyCompleted = weeklyHabits.filter { isComplete($0, on: key) }.count
             return TallyWidgetWeekDay(
                 key: key,
                 date: day,
                 completed: completed,
                 total: habits.count,
-                isToday: index == Self.historyLength - 1
+                isToday: index == Self.weekStripLength - 1,
+                weeklyCompleted: weeklyCompleted,
+                weeklyTotal: weeklyHabits.count
             )
         }
+
+        let weeklyWeekDays = weekDays.map { day in
+            TallyWidgetWeekDay(
+                key: day.key,
+                date: day.date,
+                completed: day.weeklyCompleted,
+                total: day.weeklyTotal,
+                isToday: day.isToday
+            )
+        }
+
+        let activityWeeks = makeActivityWeeks(
+            displayDate: displayDate,
+            displayKey: displayKey,
+            daySwitchHour: daySwitchHour,
+            total: habits.count,
+            earliestVisibleKey: windowDayKeys.first,
+            completed: { key in habits.filter { isComplete($0, on: key) }.count },
+            calendar: calendar
+        )
 
         return TallyWidgetData(
             theme: theme,
@@ -333,8 +412,40 @@ extension TallyWidgetSnapshot {
             totalHabits: habits.count,
             completedHabits: habitData.filter(\.isCompletedToday).count,
             weekDays: weekDays,
+            weeklyWeekDays: weeklyWeekDays,
+            activityWeeks: activityWeeks,
             habits: habitData
         )
+    }
+}
+
+private func makeActivityWeeks(
+    displayDate: Date,
+    displayKey: String,
+    daySwitchHour: Int,
+    total: Int,
+    earliestVisibleKey: String?,
+    completed: (String) -> Int,
+    calendar: Calendar
+) -> [[TallyWidgetWeekDay]] {
+    let weekStartDay = DateService.shared.startOfEffectiveWeek(for: displayDate, daySwitchHour: daySwitchHour)
+    return (0..<7).map { weekIndex -> [TallyWidgetWeekDay] in
+        let weekStart = calendar.date(byAdding: .day, value: -(6 - weekIndex) * 7, to: weekStartDay) ?? weekStartDay
+        return (0..<7).map { dayOffset -> TallyWidgetWeekDay in
+            let day = calendar.date(byAdding: .day, value: dayOffset, to: weekStart) ?? weekStart
+            let key = TallyWidgetDayKey.key(for: day, calendar: calendar)
+            let isFuture = key > displayKey
+            let hasHistory = earliestVisibleKey.map { key >= $0 } ?? false
+            let dayCompleted = (!isFuture && hasHistory) ? completed(key) : 0
+            return TallyWidgetWeekDay(
+                key: key,
+                date: day,
+                completed: dayCompleted,
+                total: total,
+                isToday: key == displayKey,
+                isFuture: isFuture
+            )
+        }
     }
 }
 
@@ -347,17 +458,35 @@ extension TallyWidgetData {
     ) -> TallyWidgetData {
         let day = DateService.shared.startOfEffectiveDay(for: now, daySwitchHour: daySwitchHour)
         let key = TallyWidgetDayKey.key(for: day, calendar: calendar)
-        let weekDays = (0..<TallyWidgetSnapshot.historyLength).map { index -> TallyWidgetWeekDay in
-            let offset = index - (TallyWidgetSnapshot.historyLength - 1)
+        let weekDays = (0..<TallyWidgetSnapshot.weekStripLength).map { index -> TallyWidgetWeekDay in
+            let offset = index - (TallyWidgetSnapshot.weekStripLength - 1)
             let date = calendar.date(byAdding: .day, value: offset, to: day) ?? day
             return TallyWidgetWeekDay(
                 key: TallyWidgetDayKey.key(for: date, calendar: calendar),
                 date: date,
                 completed: 0,
                 total: 0,
-                isToday: index == TallyWidgetSnapshot.historyLength - 1
+                isToday: index == TallyWidgetSnapshot.weekStripLength - 1
             )
         }
+        let weeklyWeekDays = weekDays.map { day in
+            TallyWidgetWeekDay(
+                key: day.key,
+                date: day.date,
+                completed: 0,
+                total: 0,
+                isToday: day.isToday
+            )
+        }
+        let activityWeeks = makeActivityWeeks(
+            displayDate: day,
+            displayKey: key,
+            daySwitchHour: daySwitchHour,
+            total: 0,
+            earliestVisibleKey: key,
+            completed: { _ in 0 },
+            calendar: calendar
+        )
         return TallyWidgetData(
             theme: theme,
             date: day,
@@ -366,6 +495,8 @@ extension TallyWidgetData {
             totalHabits: 0,
             completedHabits: 0,
             weekDays: weekDays,
+            weeklyWeekDays: weeklyWeekDays,
+            activityWeeks: activityWeeks,
             habits: []
         )
     }

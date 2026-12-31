@@ -32,6 +32,7 @@
 		77363B1B511E5FFF10D80BE3 /* SyncModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDA041741EFCAF155F297FB3 /* SyncModels.swift */; };
 		855B976B825285451C0A0CB0 /* EditHabitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5647F731DB81BA22F79BE5A1 /* EditHabitView.swift */; };
 		885D811F53CCC6DAAEC5691E /* Habit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 430157B2F962060CC79B8885 /* Habit.swift */; };
+		934DB6164EA9A701F75A2B66 /* TallyWidgetConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF20AA42ED321067A357E129 /* TallyWidgetConfiguration.swift */; };
 		98B5C5406E7A9444426301DF /* NotificationInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = D71097A57C5AB8E4FB692B5F /* NotificationInbox.swift */; };
 		9DAC24B88B5CE3F3C0EDA8B0 /* WidgetAppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC401E1759B933FCBB4CA0BD /* WidgetAppGroup.swift */; };
 		A69A1EB36DE1D3EF5857D833 /* WidgetAppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC401E1759B933FCBB4CA0BD /* WidgetAppGroup.swift */; };
@@ -132,6 +133,7 @@
 		AA176F2F5AFB230DA2E49A68 /* Color+Hex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Color+Hex.swift"; sourceTree = "<group>"; };
 		B3069343DF70ECCB2AAD545B /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
 		BD07A89C9EF367D0B3BF4C56 /* TallyTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TallyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BF20AA42ED321067A357E129 /* TallyWidgetConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TallyWidgetConfiguration.swift; sourceTree = "<group>"; };
 		C459C89EA7705BE5561E7FB8 /* TallyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TallyApp.swift; sourceTree = "<group>"; };
 		C6CF851D44E74177236CD8EC /* HabitDateBoundaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitDateBoundaryTests.swift; sourceTree = "<group>"; };
 		CC401E1759B933FCBB4CA0BD /* WidgetAppGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetAppGroup.swift; sourceTree = "<group>"; };
@@ -144,7 +146,7 @@
 		E108AB72A542E1760BEDE8AB /* TallyWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TallyWidgetsBundle.swift; sourceTree = "<group>"; };
 		E7B839683A5A2FBE17A320FE /* ThemeColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeColor.swift; sourceTree = "<group>"; };
 		EDA041741EFCAF155F297FB3 /* SyncModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncModels.swift; sourceTree = "<group>"; };
-		"TEMP_52AAF2EF-5DA3-4766-BA18-DA067EBEDF61" /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
+		"TEMP_D1988827-D59D-4DB0-9481-07246B62E62F" /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -288,6 +290,7 @@
 			children = (
 				6122187DC833F6C59F60950A /* TallyTodayWidget.swift */,
 				85ADC64E3B3CE4EBAAAB9188 /* TallyTodayWidgetViews.swift */,
+				BF20AA42ED321067A357E129 /* TallyWidgetConfiguration.swift */,
 				E108AB72A542E1760BEDE8AB /* TallyWidgetsBundle.swift */,
 				27AAFC39E741353ABFF77DF7 /* TallyWidgetToggleIntent.swift */,
 			);
@@ -321,10 +324,10 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
-		"TEMP_885C778D-5446-40AC-9E36-FE5D7F8F3425" /* ios */ = {
+		"TEMP_7DB79BE7-9692-4005-A796-0B109EDA78FF" /* ios */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_52AAF2EF-5DA3-4766-BA18-DA067EBEDF61" /* Version.xcconfig */,
+				"TEMP_D1988827-D59D-4DB0-9481-07246B62E62F" /* Version.xcconfig */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -500,6 +503,7 @@
 				D576CB035CC830AA820F5505 /* DateService.swift in Sources */,
 				67CFE60385DC6E6741DA6382 /* TallyTodayWidget.swift in Sources */,
 				15E403F9E877865F053AC70B /* TallyTodayWidgetViews.swift in Sources */,
+				934DB6164EA9A701F75A2B66 /* TallyWidgetConfiguration.swift in Sources */,
 				C3C3B06DB6431B339D4A1F1F /* TallyWidgetToggleIntent.swift in Sources */,
 				1F91983D1FFE2743C0DD2861 /* TallyWidgetsBundle.swift in Sources */,
 				29F9A8ACCB6F848EE216C24C /* ThemeColor.swift in Sources */,
@@ -565,7 +569,7 @@
 /* Begin XCBuildConfiguration section */
 		12101AA6E08B336BDA2AE4A0 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_52AAF2EF-5DA3-4766-BA18-DA067EBEDF61" /* Version.xcconfig */;
+			baseConfigurationReference = "TEMP_D1988827-D59D-4DB0-9481-07246B62E62F" /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -728,7 +732,7 @@
 		};
 		73CE873162472AEEF0DA4AE8 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_52AAF2EF-5DA3-4766-BA18-DA067EBEDF61" /* Version.xcconfig */;
+			baseConfigurationReference = "TEMP_D1988827-D59D-4DB0-9481-07246B62E62F" /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

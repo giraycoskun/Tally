@@ -3,44 +3,53 @@
 //  TallyWidgets
 //
 
+import AppIntents
 import SwiftUI
 import WidgetKit
 
 struct TallyTodayEntry: TimelineEntry {
     let date: Date
     let data: TallyWidgetData
+    let layout: TallyWidgetLayout
     let isPlaceholder: Bool
 }
 
-struct TallyTodayProvider: TimelineProvider {
+struct TallyTodayProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> TallyTodayEntry {
-        Self.entry(at: Date(), snapshot: .preview(), isPlaceholder: true)
+        Self.entry(at: Date(), snapshot: .preview(), layout: .today, isPlaceholder: true)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (TallyTodayEntry) -> Void) {
+    func snapshot(for configuration: TallyWidgetConfigurationIntent, in context: Context) async -> TallyTodayEntry {
         let snapshot: TallyWidgetSnapshot? = context.isPreview ? .preview() : TallyWidgetStore.load()
-        completion(Self.entry(at: Date(), snapshot: snapshot, isPlaceholder: false))
+        return Self.entry(
+            at: Date(),
+            snapshot: snapshot,
+            layout: configuration.layout,
+            isPlaceholder: false
+        )
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<TallyTodayEntry>) -> Void) {
+    func timeline(for configuration: TallyWidgetConfigurationIntent, in context: Context) async -> Timeline<TallyTodayEntry> {
         let now = Date()
         let snapshot = TallyWidgetStore.load()
-        let current = Self.entry(at: now, snapshot: snapshot, isPlaceholder: false)
+        let layout = configuration.layout
+        let current = Self.entry(at: now, snapshot: snapshot, layout: layout, isPlaceholder: false)
         let boundary = Self.nextDayBoundary(
             after: now,
             daySwitchHour: snapshot?.daySwitchHour ?? 0
         )
-        let next = Self.entry(at: boundary, snapshot: snapshot, isPlaceholder: false)
-        completion(Timeline(entries: [current, next], policy: .atEnd))
+        let next = Self.entry(at: boundary, snapshot: snapshot, layout: layout, isPlaceholder: false)
+        return Timeline(entries: [current, next], policy: .atEnd)
     }
 
     static func entry(
         at date: Date,
         snapshot: TallyWidgetSnapshot?,
+        layout: TallyWidgetLayout = .today,
         isPlaceholder: Bool
     ) -> TallyTodayEntry {
         let data = snapshot?.widgetData(at: date) ?? .empty(at: date)
-        return TallyTodayEntry(date: date, data: data, isPlaceholder: isPlaceholder)
+        return TallyTodayEntry(date: date, data: data, layout: layout, isPlaceholder: isPlaceholder)
     }
 
     static func nextDayBoundary(
@@ -63,15 +72,16 @@ struct TallyTodayProvider: TimelineProvider {
 
 struct TallyTodayWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(
+        AppIntentConfiguration(
             kind: TallyWidgetConstants.kind,
+            intent: TallyWidgetConfigurationIntent.self,
             provider: TallyTodayProvider()
         ) { entry in
             TallyTodayWidgetView(entry: entry)
         }
         .configurationDisplayName("Tally Today")
-        .description("See today's habit progress and tap to complete a habit right from the Home Screen.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("See today's habit progress in a Today section layout or a square activity grid, and tap to complete a habit right from the Home Screen.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -99,7 +109,8 @@ extension TallyWidgetSnapshot {
             dailyTarget: Int = 1,
             counts: [Int]
         ) -> TallyWidgetHabitSnapshot {
-            TallyWidgetHabitSnapshot(
+            let historyCounts = (0..<historyLength).map { counts[$0 % counts.count] }
+            return TallyWidgetHabitSnapshot(
                 id: UUID(uuidString: id) ?? UUID(),
                 name: name,
                 icon: icon,
@@ -107,7 +118,7 @@ extension TallyWidgetSnapshot {
                 frequency: frequency,
                 targetPerWeek: weeklyTarget,
                 dailyTarget: dailyTarget,
-                dailyCounts: counts
+                dailyCounts: historyCounts
             )
         }
 
@@ -133,12 +144,36 @@ extension TallyWidgetSnapshot {
 #Preview("Small", as: .systemSmall) {
     TallyTodayWidget()
 } timeline: {
-    TallyTodayProvider.entry(at: Date(), snapshot: .preview(), isPlaceholder: false)
+    TallyTodayProvider.entry(at: Date(), snapshot: .preview(), layout: .today, isPlaceholder: false)
 }
 
 #Preview("Medium", as: .systemMedium) {
     TallyTodayWidget()
 } timeline: {
-    TallyTodayProvider.entry(at: Date(), snapshot: .preview(), isPlaceholder: false)
+    TallyTodayProvider.entry(at: Date(), snapshot: .preview(), layout: .today, isPlaceholder: false)
+}
+
+#Preview("Large", as: .systemLarge) {
+    TallyTodayWidget()
+} timeline: {
+    TallyTodayProvider.entry(at: Date(), snapshot: .preview(), layout: .today, isPlaceholder: false)
+}
+
+#Preview("Small Grid", as: .systemSmall) {
+    TallyTodayWidget()
+} timeline: {
+    TallyTodayProvider.entry(at: Date(), snapshot: .preview(), layout: .grid, isPlaceholder: false)
+}
+
+#Preview("Medium Grid", as: .systemMedium) {
+    TallyTodayWidget()
+} timeline: {
+    TallyTodayProvider.entry(at: Date(), snapshot: .preview(), layout: .grid, isPlaceholder: false)
+}
+
+#Preview("Large Grid", as: .systemLarge) {
+    TallyTodayWidget()
+} timeline: {
+    TallyTodayProvider.entry(at: Date(), snapshot: .preview(), layout: .grid, isPlaceholder: false)
 }
 #endif

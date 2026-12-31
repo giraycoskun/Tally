@@ -21,7 +21,7 @@ ios/
     Design/                 AppTheme wrapper and contribution grid
     Features/               Habits, statistics, notifications and settings screens
     Resources/              Assets.xcassets and Info.plist
-  TallyWidgets/             WidgetKit extension: Tally Today (small and medium)
+  TallyWidgets/             WidgetKit extension: Tally Today (small, medium and large; Today Section and Square Grid layouts)
   TallyTests/               Swift Testing unit tests
   TallyUITests/             XCUITest UI tests
   altstore.json             AltSource-compatible source consumed by SideStore
@@ -55,19 +55,25 @@ open Tally.xcodeproj
   available width with tappable days and uses the habit color for completed
   cells.
 - **Tally Today widget.** `TallyWidgets` is a WidgetKit extension offering one
-  Home Screen widget in small and medium sizes. Small shows today's completion
-  ring, a 7-day strip and a button to complete the next unfinished habit; medium
-  adds the three leading habit rows plus a `+N more habits` row, each with a
-  checkmark that toggles completion for today. The app projects SwiftData into a
-  compact snapshot in the shared App Group (`WidgetSnapshotPublisher`), and the
-  widget evaluates it against the current time using the same daily, weekly and
-  day-boundary rules as the app. Snapshots are republished on every habit
-  mutation, import, reset, theme or day-boundary change, foreground activation
-  and in-app day rollover; WidgetKit timelines also refresh at the next day
-  boundary. Widget taps run an `AppIntent` in the extension that updates the
-  snapshot immediately and queues a pending toggle; Tally replays queued toggles
-  into SwiftData on launch or foreground activation and republishes the
-  snapshot. Tapping elsewhere on the widget opens Tally.
+  Home Screen widget in small, medium and large sizes with a configurable
+  **Layout** option: **Today Section** (default) or **Square Grid**. The Today
+  Section layout has a partial gradient completion ring and a 7-day strip;
+  when weekly habits exist, small, medium and large widgets add a matching
+  **This week** section with a weekly progress ring, weekly-only habit rows
+  and a weekly activity strip (small uses two compact stacked cards). The
+  Square Grid layout shows a seven-week activity heatmap. Small shows the
+  Today summary and next-habit action pill; medium adds habit rows; large
+  shows full sections or the grid plus habit rows. The
+  app projects SwiftData into a compact snapshot in the shared App Group
+  (`WidgetSnapshotPublisher`), and the widget evaluates it against the current
+  time using the same daily, weekly and day-boundary rules as the app.
+  Snapshots are republished on every habit mutation, import, reset, theme or
+  day-boundary change, foreground activation and in-app day rollover; WidgetKit
+  timelines also refresh at the next day boundary. Widget taps run an
+  `AppIntent` in the extension that updates the snapshot immediately and queues
+  a pending toggle; Tally replays queued toggles into SwiftData on launch or
+  foreground activation and republishes the snapshot. Tapping elsewhere on the
+  widget opens Tally.
 - **App Group resolution.** The canonical group is
   `group.giraycoskun.dev.Tally`, declared in both entitlements and
   `TallyAppGroupIdentifier` in both Info.plists. SideStore re-signs under the
@@ -148,25 +154,34 @@ still need a physical-device check; the app has no APNs push capability.
    builds start empty until you add habits.
 2. Long-press an empty area of the Home Screen, tap **Edit** (the paintbrush),
    then **Add Widget**.
-3. Search for **Tally**, choose **Tally Today**, pick the small or medium preview
-   and tap **Add Widget**. Tap **Done**.
+3. Search for **Tally**, choose **Tally Today**, pick the small, medium or large
+   preview and tap **Add Widget**. Tap **Done**.
 4. Complete a habit in Tally and return to the Home Screen; the widget updates
    from the new snapshot. You can also tap the action pill on the small widget
-   or a checkmark in the medium widget to update it without opening Tally.
+   or a checkmark in the medium/large widget to update it without opening Tally.
+5. To change layouts, touch and hold the widget, choose **Edit Widget**, then
+   pick **Today Section** or **Square Grid** under **Layout**.
 
-The widget shows the same **Today** completion count as Tally's Today panel.
-Ring segments follow each habit's color and daily progress (multi-count habits
-fill partially; weekly habits fill when done today). The 7-day strip mirrors the
-Last 7 Days blend, with today outlined. Medium rows show daily progress or
-weekly goal progress; the trailing check reflects completion today.
+The Today Section layout shows the same **Today** completion count as Tally's
+Today panel. Its progress ring fills partially with a gradient for
+`completed/total`; the 7-day strip mirrors the Last 7 Days blend, with today
+outlined. When weekly habits exist, small, medium and large widgets add a **This
+week** section styled like Today: it contains only weekly habits, with an
+aggregate weekly completion ring (`weekly completions/weekly targets`), a
+weekly-only 7-day strip (medium/large) or up to two compact weekly rows
+(small), goal counts and rows that show weekly progress. Daily habit rows stay
+in Today; weekly rows appear only in This week. The Square Grid layout renders
+seven weeks of daily completion intensity in a square heatmap, with today
+outlined, and keeps the habit check buttons beside it (or the action pill on
+small).
 
 The small widget's action pill completes the first unfinished habit (multi-count
 habits advance one step at a time) and switches to **All done today** when
-everything is complete. Medium checkmarks toggle completion for today, including
-undoing a completion. Widget taps update the widget immediately and are saved to
-SwiftData the next time Tally opens or returns to the foreground. When
-sideloading with SideStore, keep the **Tally Widgets** extension enabled so the
-App Group is provisioned for both bundles.
+everything is complete. Medium and large checkmarks toggle completion for today,
+including undoing a completion, in both layouts. Widget taps update the widget
+immediately and are saved to SwiftData the next time Tally opens or returns to
+the foreground. When sideloading with SideStore, keep the **Tally Widgets**
+extension enabled so the App Group is provisioned for both bundles.
 
 ## Tests
 
@@ -316,12 +331,15 @@ tag.
   from Notification Center before then cannot be recovered. Choosing **Mark
   Done** can launch Tally in the background to save the completion. The inbox is
   stored locally on the device.
-- **Widget is Home Screen only.** `Tally Today` supports small and medium Home
-  Screen widgets with tap-to-complete controls. It has no Lock Screen
-  accessories, configuration options, Siri-discoverable App Intents or APNs. The
-  small widget completes the next unfinished habit; medium checkmarks toggle
-  completion for today, including undo. Tapping elsewhere on the widget opens
-  Tally.
+- **Widget is Home Screen only.** `Tally Today` supports small, medium and large
+  Home Screen widgets with a **Layout** option (**Today Section** or **Square
+  Grid**) and tap-to-complete controls. It has no Lock Screen accessories,
+  Siri-discoverable App Intents or APNs. The small widget completes the next
+  unfinished habit; medium and large checkmarks toggle completion for today,
+  including undo, in every layout, and the small widget's weekly rows also
+  toggle completion. The **This week** section appears in Today Section on
+  small, medium and large widgets when weekly habits exist. Tapping elsewhere
+  on the widget opens Tally.
 - **Sideloading must keep the App Group and widget extension.** When SideStore
   asks about extensions, keep **Tally Widgets** enabled (**Use Main Profile**
   avoids an extra App ID on a free account; **Register App ID for Each

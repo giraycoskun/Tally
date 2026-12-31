@@ -72,7 +72,7 @@ Tally is a local-first habit tracker with an installable web app (PWA), a self-h
 - **Contribution grid** — responsive GitHub-style grid with tappable past days, sharing the habit color
 - **Daily and weekly habits** — weekly targets 1–6x per week, multi-completion daily targets
 - **Reminders** — single daily or periodic interval notifications on iOS; configuration and permission requests on the web
-- **Home Screen widget (iOS)** — interactive "Tally Today" widget in small and medium sizes with a tap-to-complete action pill and habit checkmarks, backed by an App Group snapshot and queued toggle replay
+- **Home Screen widget (iOS)** — interactive "Tally Today" widget in small, medium and large sizes with Today Section and Square Grid layout options, gradient progress rings, a weekly This week section and tap-to-complete actions, backed by an App Group snapshot and queued toggle replay
 - **Statistics** — streaks, completion rates, weekly progress, behavior strength curve, rankings and overall activity
 - **Themes and day boundary** — five matte themes and a configurable day switch hour (0–6 AM)
 - **JSON export/import** — shared iOS/web export structure

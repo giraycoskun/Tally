@@ -20,7 +20,7 @@ Everyone has their own idea of a habit tracker, and most apps limit the number o
 
 - **GitHub-style Contribution Grid** — visual tracking over time with tappable cells for past dates.
 - **Quick Complete** — tap to mark a habit done directly from the home screen.
-- **Home Screen widget (iOS)** — Tally Today in small and medium sizes, with a per-habit progress ring, 7-day strip, habit rows and tap-to-complete controls.
+- **Home Screen widget (iOS)** — Tally Today in small, medium and large sizes with Today Section and Square Grid layout options, gradient progress ring, weekly This week section, seven-week activity grid and tap-to-complete controls.
 - **Custom ordering** — drag habits on iOS or move them up/down on the web; the order persists across launches.
 - **Daily and weekly habits** — weekly targets (1–6x per week), multi-completion daily targets, current/longest streaks and completion rates.
 - **Statistics Dashboard** — weekly progress, behavior strength curve, habit rankings and overall activity.

@@ -38,8 +38,9 @@ struct WidgetTests {
         habits: [TallyWidgetHabitSnapshot]
     ) -> TallyWidgetSnapshot {
         let effectiveDay = DateService.shared.startOfEffectiveDay(for: now, daySwitchHour: daySwitchHour)
-        let keys = (0..<TallyWidgetSnapshot.historyLength).compactMap { index -> String? in
-            guard let day = calendar.date(byAdding: .day, value: index - 6, to: effectiveDay) else { return nil }
+        let historyLength = TallyWidgetSnapshot.historyLength
+        let keys = (0..<historyLength).compactMap { index -> String? in
+            guard let day = calendar.date(byAdding: .day, value: index - (historyLength - 1), to: effectiveDay) else { return nil }
             return TallyWidgetDayKey.key(for: day, calendar: calendar)
         }
         return TallyWidgetSnapshot(
@@ -53,6 +54,8 @@ struct WidgetTests {
         )
     }
 
+    /// Builds a snapshot habit whose `counts` are aligned to the final days of the
+    /// seven-week window, padding older days with zeroes.
     private func habitSnapshot(
         name: String,
         frequency: TallyWidgetHabitFrequency,
@@ -60,7 +63,14 @@ struct WidgetTests {
         dailyTarget: Int = 1,
         counts: [Int]
     ) -> TallyWidgetHabitSnapshot {
-        TallyWidgetHabitSnapshot(
+        let historyLength = TallyWidgetSnapshot.historyLength
+        let alignedCounts: [Int]
+        if counts.count >= historyLength {
+            alignedCounts = Array(counts.suffix(historyLength))
+        } else {
+            alignedCounts = Array(repeating: 0, count: historyLength - counts.count) + counts
+        }
+        return TallyWidgetHabitSnapshot(
             id: UUID(),
             name: name,
             icon: "checkmark.circle",
@@ -68,8 +78,20 @@ struct WidgetTests {
             frequency: frequency,
             targetPerWeek: targetPerWeek,
             dailyTarget: dailyTarget,
-            dailyCounts: counts
+            dailyCounts: alignedCounts
         )
+    }
+
+    /// Builds a full seven-week count array from explicit day-key counts.
+    private func fullCounts(
+        at now: Date,
+        daySwitchHour: Int = 0,
+        valuesByDayOffset: [Int: Int]
+    ) -> [Int] {
+        let historyLength = TallyWidgetSnapshot.historyLength
+        return (0..<historyLength).map { index in
+            valuesByDayOffset[index - (historyLength - 1)] ?? 0
+        }
     }
 
     private func addEntry(
@@ -90,7 +112,7 @@ struct WidgetTests {
     @Test func dailyAndWeeklyProgressMatchAppRules() throws {
         let today = midWeekDay
         let weekStart = DateService.shared.startOfEffectiveWeek(for: today, daySwitchHour: 0)
-        let weekStartIndex = calendar.dateComponents([.day], from: calendar.startOfDay(for: today), to: weekStart).day.map { 6 + $0 } ?? 6
+        let weekStartIndex = calendar.dateComponents([.day], from: calendar.startOfDay(for: today), to: weekStart).day.map { (TallyWidgetSnapshot.historyLength - 1) + $0 } ?? (TallyWidgetSnapshot.historyLength - 1)
 
         let hydrate = habitSnapshot(name: "Hydrate", frequency: .daily, dailyTarget: 2, counts: [2, 2, 2, 2, 1, 1, 1])
         let read = habitSnapshot(name: "Read", frequency: .daily, counts: [1, 0, 1, 0, 1, 1, 1])
@@ -112,8 +134,8 @@ struct WidgetTests {
         #expect(readData.isCompletedToday)
         #expect(readData.detailText == "Done today")
 
-        // Window starts six days before today, and today is two days into the week.
-        #expect(weekStartIndex == 4)
+        // Window spans seven weeks and today is two days into the current week.
+        #expect(weekStartIndex == TallyWidgetSnapshot.historyLength - 3)
         #expect(workout.dailyCounts[weekStartIndex...].reduce(0, +) == 3)
         let workoutData = try #require(data.habits.first { $0.name == "Workout" })
         #expect(workoutData.isCompletedToday)
@@ -177,6 +199,137 @@ struct WidgetTests {
         #expect(data.weekDays.last?.completed == 0)
     }
 
+    @Test func todayAndWeeklySectionProgressSummarizeGoals() throws {
+        let today = midWeekDay
+        let hydrate = habitSnapshot(name: "Hydrate", frequency: .daily, dailyTarget: 2, counts: [0, 0, 0, 0, 0, 0, 1])
+        let read = habitSnapshot(name: "Read", frequency: .daily, counts: [0, 0, 0, 0, 0, 0, 1])
+        let workout = habitSnapshot(name: "Workout", frequency: .weekly, targetPerWeek: 3, counts: [0, 0, 0, 0, 1, 1, 1])
+        let stretch = habitSnapshot(name: "Stretch", frequency: .weekly, targetPerWeek: 2, counts: [0, 0, 0, 0, 1, 0, 0])
+        let snapshot = makeSnapshot(at: today, habits: [hydrate, read, workout, stretch])
+
+        let data = snapshot.widgetData(at: today)
+        #expect(data.totalHabits == 4)
+        #expect(data.completedHabits == 2) // Read and Workout done today
+        #expect(data.todayProgress == 0.5)
+        #expect(data.dailyHabits.map(\.name) == ["Hydrate", "Read"])
+        #expect(data.weeklyHabits.map(\.name) == ["Workout", "Stretch"])
+        #expect(data.hasWeeklyGoals)
+        #expect(data.weeklyGoalsMet == 1)
+        #expect(data.weeklyCompletedUnits == 4) // Workout 3/3, Stretch 1/2
+        #expect(data.weeklyTargetUnits == 5)
+        #expect(data.weeklyProgress == 0.8)
+        #expect(data.weeklyWeekDays.map(\.completed) == [0, 0, 0, 0, 2, 1, 1])
+        #expect(data.weeklyWeekDays.allSatisfy { $0.total == 2 })
+
+        let workoutData = try #require(data.habits.first { $0.name == "Workout" })
+        #expect(workoutData.weeklyProgress == 1)
+        let stretchData = try #require(data.habits.first { $0.name == "Stretch" })
+        #expect(stretchData.weeklyProgress == 0.5)
+        let hydrateData = try #require(data.habits.first { $0.name == "Hydrate" })
+        #expect(hydrateData.weeklyProgress == 0)
+    }
+
+    @Test func activityGridShowsSevenAlignedWeeksAndFutureDays() throws {
+        let today = midWeekDay
+        let dailyCounts = fullCounts(at: today, valuesByDayOffset: [-2: 1])
+        let weeklyCounts = fullCounts(at: today, valuesByDayOffset: [-2: 1, 0: 1])
+        let read = habitSnapshot(name: "Read", frequency: .daily, counts: dailyCounts)
+        let workout = habitSnapshot(name: "Workout", frequency: .weekly, targetPerWeek: 3, counts: weeklyCounts)
+        let snapshot = makeSnapshot(at: today, habits: [read, workout])
+
+        let data = snapshot.widgetData(at: today)
+        #expect(data.activityWeeks.count == 7)
+        #expect(data.activityWeeks.allSatisfy { $0.count == 7 })
+
+        let weekStart = DateService.shared.startOfEffectiveWeek(for: today, daySwitchHour: 0)
+        let expectedFirst = calendar.date(byAdding: .day, value: -42, to: weekStart)!
+        let expectedLast = calendar.date(byAdding: .day, value: 6, to: weekStart)!
+        #expect(data.activityWeeks[0][0].key == TallyWidgetDayKey.key(for: expectedFirst, calendar: calendar))
+        #expect(data.activityWeeks[6][6].key == TallyWidgetDayKey.key(for: expectedLast, calendar: calendar))
+
+        let allCells = data.activityWeeks.flatMap { $0 }
+        let todayCells = allCells.filter(\.isToday)
+        #expect(todayCells.count == 1)
+        let todayCell = try #require(todayCells.first)
+        #expect(todayCell.key == data.effectiveDayKey)
+        #expect(todayCell.completed == 1) // weekly habit only
+        #expect(todayCell.total == 2)
+        #expect(todayCell.ratio == 0.5)
+
+        let historyLength = TallyWidgetSnapshot.historyLength
+        let sundayCell = try #require(allCells.first { $0.key == snapshot.windowDayKeys[historyLength - 3] })
+        #expect(sundayCell.completed == 2)
+        #expect(sundayCell.total == 2)
+        #expect(sundayCell.ratio == 1)
+
+        let mondayCell = try #require(allCells.first { $0.key == snapshot.windowDayKeys[historyLength - 2] })
+        #expect(mondayCell.completed == 0)
+        #expect(mondayCell.ratio == 0)
+
+        let futureCells = allCells.filter(\.isFuture)
+        #expect(futureCells.count == 4) // Wednesday through Saturday
+        #expect(futureCells.allSatisfy { $0.key > data.effectiveDayKey && $0.completed == 0 })
+        #expect(futureCells.allSatisfy { $0.total == 2 })
+        #expect(data.activityWeeks[0].allSatisfy { $0.completed == 0 && !$0.isFuture })
+    }
+
+    @Test func emptyWidgetDataBuildsSevenWeekGridWithFutureDays() {
+        let data = TallyWidgetData.empty(at: midWeekDay, calendar: calendar)
+        let allCells = data.activityWeeks.flatMap { $0 }
+
+        #expect(data.activityWeeks.count == 7)
+        #expect(data.activityWeeks.allSatisfy { $0.count == 7 })
+        #expect(allCells.filter(\.isToday).count == 1)
+        #expect(allCells.filter(\.isFuture).count == 4)
+        #expect(allCells.allSatisfy { $0.completed == 0 && $0.total == 0 })
+        #expect(data.todayProgress == 0)
+        #expect(data.weeklyProgress == 0)
+        #expect(!data.hasWeeklyGoals)
+    }
+
+    @Test func legacySevenDaySnapshotStillRendersAndExtendsWhenToggled() throws {
+        let today = midWeekDay
+        let effectiveDay = DateService.shared.startOfEffectiveDay(for: today, daySwitchHour: 0)
+        let keys = (0..<7).compactMap { index -> String? in
+            guard let day = calendar.date(byAdding: .day, value: index - 6, to: effectiveDay) else { return nil }
+            return TallyWidgetDayKey.key(for: day, calendar: calendar)
+        }
+        let read = TallyWidgetHabitSnapshot(
+            id: UUID(),
+            name: "Read",
+            icon: "book.fill",
+            colorHex: "#BA68C8",
+            frequency: .daily,
+            targetPerWeek: 7,
+            dailyTarget: 1,
+            dailyCounts: [0, 0, 0, 0, 1, 1, 1]
+        )
+        let snapshot = TallyWidgetSnapshot(
+            version: TallyWidgetSnapshot.currentVersion,
+            generatedAt: today,
+            effectiveDayKey: try #require(keys.last),
+            daySwitchHour: 0,
+            themeRaw: "Purple",
+            windowDayKeys: keys,
+            habits: [read]
+        )
+
+        let data = snapshot.widgetData(at: today)
+        #expect(data.completedHabits == 1)
+        #expect(data.todayProgress == 1)
+        #expect(data.weekDays.map(\.key) == keys)
+        #expect(data.activityWeeks.count == 7)
+        let earliestKey = try #require(keys.first)
+        #expect(data.activityWeeks.flatMap { $0 }.allSatisfy { $0.completed == 0 || $0.key >= earliestKey })
+
+        let toggled = try #require(snapshot.toggling(habitID: read.id, at: today, operationID: UUID()))
+        #expect(toggled.windowDayKeys.count == TallyWidgetSnapshot.historyLength)
+        #expect(Array(toggled.windowDayKeys.suffix(7)) == keys)
+        let counts = try #require(toggled.habits.first?.dailyCounts)
+        #expect(counts.count == TallyWidgetSnapshot.historyLength)
+        #expect(Array(counts.suffix(7)) == [0, 0, 0, 0, 1, 1, 0])
+    }
+
     // MARK: - Interactive Toggles
 
     @Test func togglingAppliesTallyRulesAndQueuesPendingOperations() throws {
@@ -232,17 +385,19 @@ struct WidgetTests {
         let snapshot = makeSnapshot(at: base, habits: [read])
         let baseKeys = snapshot.windowDayKeys
         let laterKey = TallyWidgetDayKey.key(for: calendar.startOfDay(for: later), calendar: calendar)
+        let historyLength = TallyWidgetSnapshot.historyLength
+        let overlap = historyLength - 2
 
         let toggled = try #require(snapshot.toggling(habitID: read.id, at: later, operationID: UUID()))
         #expect(toggled.effectiveDayKey == laterKey)
-        #expect(toggled.windowDayKeys.count == 7)
+        #expect(toggled.windowDayKeys.count == historyLength)
         #expect(toggled.windowDayKeys.last == laterKey)
-        #expect(Array(toggled.windowDayKeys.prefix(5)) == Array(baseKeys.suffix(5)))
+        #expect(Array(toggled.windowDayKeys.prefix(overlap)) == Array(baseKeys.suffix(overlap)))
 
         let counts = try #require(toggled.habits.first?.dailyCounts)
-        #expect(Array(counts.prefix(5)) == Array(read.dailyCounts.suffix(5)))
-        #expect(counts[5] == 0)
-        #expect(counts[6] == 1)
+        #expect(Array(counts.prefix(overlap)) == Array(read.dailyCounts.suffix(overlap)))
+        #expect(counts[overlap] == 0)
+        #expect(counts[historyLength - 1] == 1)
         #expect(toggled.pendingToggles?.first?.dayKey == laterKey)
         #expect(toggled.widgetData(at: later).completedHabits == 1)
     }
@@ -427,7 +582,7 @@ struct WidgetTests {
 
     // MARK: - Publisher and Store
 
-    @Test func publisherProjectsSwiftDataCountsIntoSevenDaySnapshot() throws {
+    @Test func publisherProjectsSwiftDataCountsIntoSevenWeekSnapshot() throws {
         let container = try ModelContainer(
             for: Habit.self,
             HabitEntry.self,
@@ -484,12 +639,14 @@ struct WidgetTests {
         #expect(snapshot.version == TallyWidgetSnapshot.currentVersion)
         #expect(snapshot.daySwitchHour == 3)
         #expect(snapshot.themeRaw == "Teal")
-        #expect(snapshot.windowDayKeys.count == 7)
+        #expect(snapshot.windowDayKeys.count == TallyWidgetSnapshot.historyLength)
+        #expect(snapshot.windowDayKeys.count == 49)
         #expect(snapshot.effectiveDayKey == snapshot.windowDayKeys.last)
         #expect(snapshot.habits.map(\.name) == ["Workout", "Hydrate", "Read"])
-        #expect(snapshot.habits[0].dailyCounts == [0, 0, 0, 1, 0, 0, 1])
-        #expect(snapshot.habits[1].dailyCounts == [1, 0, 0, 0, 2, 1, 1])
-        #expect(snapshot.habits[2].dailyCounts == [0, 0, 0, 0, 0, 0, 0])
+        #expect(Array(snapshot.habits[0].dailyCounts.suffix(7)) == [0, 0, 0, 1, 0, 0, 1])
+        #expect(Array(snapshot.habits[1].dailyCounts.suffix(7)) == [1, 0, 0, 0, 2, 1, 1])
+        #expect(Array(snapshot.habits[2].dailyCounts.suffix(7)) == [0, 0, 0, 0, 0, 0, 0])
+        #expect(Array(snapshot.habits[0].dailyCounts.prefix(42)) == Array(repeating: 0, count: 42))
 
         let data = snapshot.widgetData(at: now, calendar: calendar)
         #expect(data.theme == .teal)
